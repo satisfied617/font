@@ -1,0 +1,2831 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>나의 손글씨 폰트 만들기</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- opentype.js for generating real TTF/OTF font files -->
+  <script src="https://cdn.jsdelivr.net/npm/opentype.js@1.3.4/dist/opentype.min.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Noto Sans KR', sans-serif;
+      background-color: #FFFDF9;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .font-title {
+      font-family: 'Jua', sans-serif;
+    }
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    canvas {
+      touch-action: none;
+    }
+    .step-pill {
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .step-pill:hover {
+      transform: translateY(-1px);
+    }
+    /* Tablet & Laptop Touch / Stylus Optimization */
+    button, label, select, input, textarea {
+      touch-action: manipulation;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col text-slate-800 overflow-x-hidden">
+
+  <!-- Top Header & 13 Step Navigation -->
+  <header class="bg-white/95 backdrop-blur-xs border-b border-orange-100 shadow-xs sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-3 sm:px-4 py-2">
+      <!-- Title Bar -->
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-full bg-gradient-to-tr from-orange-500 to-amber-400 flex items-center justify-center text-white shadow-xs shrink-0">
+            <i data-lucide="pencil" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h1 class="text-lg sm:text-xl font-title text-slate-800 tracking-wide flex items-center gap-2">
+              나의 손글씨 폰트 만들기
+              <span id="fontNameBadge" class="text-xs font-sans font-bold px-2.5 py-0.5 rounded-full bg-orange-100 text-orange-700">나만의손글씨체</span>
+            </h1>
+          </div>
+        </div>
+
+        <!-- Progress & Quick Actions -->
+        <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+          <div class="flex items-center gap-1.5 text-xs bg-slate-50 px-2.5 py-1 rounded-full border border-slate-200">
+            <span class="font-bold text-emerald-600" id="progressText">한글 조각 0/130</span>
+            <span class="text-slate-300">|</span>
+            <span class="font-bold text-indigo-600" id="extraProgressText">숫자·영문 0/74</span>
+            <span class="hidden sm:inline text-slate-300">|</span>
+            <span id="saveStatus" class="hidden sm:flex text-slate-500 items-center gap-1">
+              <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-500"></i> 자동 저장됨
+            </span>
+          </div>
+
+          <button onclick="openAutoFillModal()" class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-500 hover:to-orange-500 text-slate-950 shadow-2xs text-xs font-black flex items-center gap-1 transition" title="내가 쓴 글씨는 지키고 못 쓴 빈칸만 자동으로 채워줘요!">
+            <i data-lucide="wand-2" class="w-3.5 h-3.5 text-slate-900"></i> 못 쓴 빈칸 자동채우기
+          </button>
+
+          <button onclick="exportProjectJSON()" class="px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold flex items-center gap-1 transition">
+            <i data-lucide="save" class="w-3.5 h-3.5"></i> 작업 저장
+          </button>
+
+          <label class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-bold flex items-center gap-1 cursor-pointer transition">
+            <i data-lucide="folder-open" class="w-3.5 h-3.5"></i> 불러오기
+            <input type="file" accept=".json" class="hidden" onchange="importProjectJSON(event)" />
+          </label>
+
+          <button onclick="openResetModal()" class="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-bold flex items-center gap-1 transition">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> 처음부터
+          </button>
+        </div>
+      </div>
+
+      <!-- 13 Step Pills (Compact & Responsive for Tablet/Laptop) -->
+      <div id="stepNavContainer" class="flex flex-wrap items-center gap-1 pt-0.5">
+        <!-- Populated dynamically by JS -->
+      </div>
+
+      <!-- Quick One-Click Font Download Bar -->
+      <div class="mt-1.5 pt-1.5 border-t border-orange-100 flex flex-wrap items-center justify-between gap-2 bg-amber-50/70 px-3 py-1.5 rounded-xl">
+        <div class="flex items-center gap-2 text-xs font-bold text-amber-950">
+          <span class="px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 font-black">⚡ 원클릭 폰트 저장</span>
+          <span id="quickTestStatus" class="hidden sm:inline">언제든 오른쪽 버튼을 누르면 내 손글씨 폰트 파일(.ttf / .otf)이 바로 저장됩니다!</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button onclick="generateAndDownloadFont('ttf', true)" class="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1 shadow-2xs transition">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i> TTF 폰트 바로받기
+          </button>
+          <button onclick="generateAndDownloadFont('otf', true)" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1 shadow-2xs transition">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i> OTF 폰트 바로받기
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-4 py-3 sm:py-4">
+    <div id="stepContent"></div>
+  </main>
+
+  <!-- Toast / Modal Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden transform transition-all duration-300">
+    <div class="bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-xl flex items-center gap-2.5 text-sm font-medium">
+      <i data-lucide="sparkles" class="w-4 h-4 text-amber-400"></i>
+      <span id="toastMsg">저장되었습니다!</span>
+    </div>
+  </div>
+
+  <!-- Custom Reset Confirmation Modal -->
+  <div id="resetModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100">
+      <div class="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mb-4">
+        <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+      </div>
+      <h3 class="text-xl font-bold text-slate-900 mb-2">정말 처음부터 다시 할까요?</h3>
+      <p class="text-sm text-slate-600 mb-6 leading-relaxed">
+        지금까지 직접 쓴 모든 손글씨 그림이 지워집니다. 지우기 전에 <b>[작업 파일 저장]</b>을 눌러 두면 언제든 다시 불러올 수 있어요!
+      </p>
+      <div class="flex items-center justify-end gap-2">
+        <button onclick="closeResetModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">
+          취소할래요
+        </button>
+        <button onclick="confirmResetAll()" class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm">
+          네, 모두 지울게요
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Auto-Fill Helper Modal for Students Who Didn't Finish -->
+  <div id="autoFillModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-amber-100">
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-11 h-11 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center">
+            <i data-lucide="sparkles" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <span class="text-[11px] font-black px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">시간이 부족한 친구들을 위한 마법 도우미</span>
+            <h3 class="text-xl font-title text-slate-900 mt-0.5">다 못 쓴 빈칸 손글씨 자동 채우기</h3>
+          </div>
+        </div>
+        <button onclick="closeAutoFillModal()" class="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <p class="text-xs sm:text-sm text-slate-600 leading-relaxed mb-4">
+        걱정하지 마세요! <b>내가 지금까지 직접 쓴 글씨는 100% 그대로 남기고</b>, 아직 못 쓴 빈칸만 아래 방법 중 하나로 똑똑하게 채워 줍니다.
+      </p>
+
+      <!-- Current Blank Status Box -->
+      <div id="autoFillStatusSummary" class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 mb-4 text-xs sm:text-sm flex items-center justify-between">
+        <!-- Populated dynamically -->
+      </div>
+
+      <!-- 3 Smart Fill Choices -->
+      <div class="space-y-2.5 mb-6">
+        <button onclick="executeSmartAutoFill('smart_clone')" class="w-full p-4 rounded-2xl border-2 border-indigo-200 hover:border-indigo-500 bg-indigo-50/50 hover:bg-indigo-50 text-left flex items-center justify-between gap-3 transition group">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded-md bg-indigo-600 text-white text-[11px] font-bold">추천 1순위</span>
+              <span class="font-bold text-sm text-slate-900">내 글씨를 응용해서 빈칸 채우기</span>
+            </div>
+            <p class="text-xs text-slate-600 mt-1">
+              내가 쓴 'ㄱ, ㅏ, ㅗ' 등을 바탕으로 쌍자음(ㄲ)·복합모음(ㅘ)·다른 배치 모양을 먼저 만들고, 아예 안 쓴 글자만 귀여운 손글씨로 채워요!
+            </p>
+          </div>
+          <i data-lucide="chevron-right" class="w-5 h-5 text-indigo-600 shrink-0 group-hover:translate-x-0.5 transition"></i>
+        </button>
+
+        <button onclick="executeSmartAutoFill('cute_round')" class="w-full p-4 rounded-2xl border border-amber-200 hover:border-amber-500 bg-amber-50/40 hover:bg-amber-50 text-left flex items-center justify-between gap-3 transition group">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded-md bg-amber-500 text-white text-[11px] font-bold">동글동글</span>
+              <span class="font-bold text-sm text-slate-900">귀여운 동글 손글씨로 빈칸 채우기</span>
+            </div>
+            <p class="text-xs text-slate-600 mt-1">
+              남은 한글 자모, 숫자, 영어 대·소문자(A~Z, a~z) 빈칸을 동글동글 귀여운 초등학생 손글씨체로 채워요.
+            </p>
+          </div>
+          <i data-lucide="chevron-right" class="w-5 h-5 text-amber-600 shrink-0 group-hover:translate-x-0.5 transition"></i>
+        </button>
+
+        <button onclick="executeSmartAutoFill('neat_note')" class="w-full p-4 rounded-2xl border border-emerald-200 hover:border-emerald-500 bg-emerald-50/40 hover:bg-emerald-50 text-left flex items-center justify-between gap-3 transition group">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded-md bg-emerald-600 text-white text-[11px] font-bold">반듯반듯</span>
+              <span class="font-bold text-sm text-slate-900">공책 정리 반듯한 손글씨로 빈칸 채우기</span>
+            </div>
+            <p class="text-xs text-slate-600 mt-1">
+              남은 빈칸들을 알림장처럼 또박또박하고 읽기 쉬운 반듯한 손글씨체로 채워요.
+            </p>
+          </div>
+          <i data-lucide="chevron-right" class="w-5 h-5 text-emerald-600 shrink-0 group-hover:translate-x-0.5 transition"></i>
+        </button>
+      </div>
+
+      <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+        <button onclick="executeSmartAutoFill('overwrite_all')" class="text-xs font-bold text-slate-400 hover:text-rose-600 underline">
+          전체 글자를 예시 손글씨로 새로 채우기
+        </button>
+        <button onclick="closeAutoFillModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs">
+          닫기
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Universal Download & Share Center Modal (Solves Preview/Iframe Sandbox Restrictions!) -->
+  <div id="downloadCenterModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-indigo-100">
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-11 h-11 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center">
+            <i data-lucide="check-circle-2" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <span class="text-[11px] font-black px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">미리보기 화면에서도 100% 저장 가능!</span>
+            <h3 id="dlModalTitle" class="text-xl font-title text-slate-900 mt-0.5">파일 준비 완료!</h3>
+          </div>
+        </div>
+        <button onclick="closeDownloadCenterModal()" class="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <p class="text-xs sm:text-sm text-slate-600 leading-relaxed mb-4">
+        미리보기(Preview) 창에서 자동 다운로드가 막혀 있어도 걱정 마세요! 아래 <b>3가지 방법 중 편한 버튼</b>을 누르면 바로 저장됩니다.
+      </p>
+
+      <div class="space-y-2.5 mb-5">
+        <!-- Method 1A: Direct Blob URL Anchor Click (Fastest & No Size Limit) -->
+        <a id="dlDirectBlobBtn" href="#" download="" class="w-full py-3.5 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-md flex items-center justify-between transition">
+          <span class="flex items-center gap-2">
+            <i data-lucide="download" class="w-5 h-5"></i>
+            <span id="dlDirectLinkText">1. 내 기기에 파일 바로 내려받기 (Blob 방식)</span>
+          </span>
+          <span class="text-xs bg-indigo-500 px-2 py-0.5 rounded-lg">클릭</span>
+        </a>
+
+        <!-- Method 1B: Direct Data URI Anchor Click (Fallback for WebViews blocking blob:) -->
+        <a id="dlDirectDataBtn" href="#" download="" class="w-full py-3 px-4 rounded-2xl bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs sm:text-sm shadow-sm flex items-center justify-between transition">
+          <span class="flex items-center gap-2">
+            <i data-lucide="file-down" class="w-4 h-4"></i>
+            <span>2. 데이터 링크(Data URI)로 직접 내려받기</span>
+          </span>
+          <span class="text-xs bg-violet-500 px-2 py-0.5 rounded-lg">대체 링크</span>
+        </a>
+
+        <!-- Method 2: OS File Save Picker / Mobile & Tablet Share Sheet -->
+        <button id="dlShareOrPickerBtn" onclick="saveViaPickerOrShare()" class="w-full py-3.5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md flex items-center justify-between transition">
+          <span class="flex items-center gap-2">
+            <i data-lucide="share-2" class="w-5 h-5"></i>
+            <span>3. 다른 이름으로 저장 / 모바일·태블릿 파일 공유창 열기</span>
+          </span>
+          <span class="text-xs bg-emerald-500 px-2 py-0.5 rounded-lg">모바일 추천</span>
+        </a>
+
+        <!-- Method 3: Open Standalone Window without Sandbox (100% Bypass) -->
+        <button onclick="openStandaloneDownloadPage()" class="w-full py-3 px-4 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-950 font-bold text-xs sm:text-sm flex items-center justify-between border border-amber-300 transition">
+          <span class="flex items-center gap-2">
+            <i data-lucide="external-link" class="w-4 h-4 text-amber-700"></i>
+            <span>4. 새 탭에서 다운로드 전용 창 열기</span>
+          </span>
+          <span class="text-[11px] font-black text-amber-800">새 창</span>
+        </button>
+      </div>
+
+      <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-[11px] text-slate-500 leading-relaxed">
+        💡 <b>선생님 & 친구들 팁:</b> 미리보기 화면에서 자동 저장이 안 뜨면 위 <b>1번, 2번, 3번 버튼</b>을 차례로 눌러보세요!
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /********************************************************************
+     * 1. HANGUL & GLYPH DATA ARCHITECTURE (6-Type Layout System)
+     * ------------------------------------------------------------------
+     * 초등학생들이 11,172자를 모두 쓰지 않고도 모든 한글이 자연스럽게 조합되도록
+     * 한글 자모 배치를 6가지 대표 모양('가', '각', '고', '곡', '과', '곽')으로 나누어
+     * 자모별 위치와 크기가 딱 맞게 들어가도록 설계합니다.
+     ********************************************************************/
+    const CHOSEONG = ['ㄱ','ㄲ','ㄴ','ㄷ','ㄸ','ㄹ','ㅁ','ㅂ','ㅃ','ㅅ','ㅆ','ㅇ','ㅈ','ㅉ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+    const JUNGSEONG = ['ㅏ','ㅐ','ㅑ','ㅒ','ㅓ','ㅔ','ㅕ','ㅖ','ㅗ','ㅘ','ㅙ','ㅚ','ㅛ','ㅜ','ㅝ','ㅞ','ㅟ','ㅠ','ㅡ','ㅢ','ㅣ'];
+    const JONGSEONG = ['','ㄱ','ㄲ','ㄳ','ㄴ','ㄵ','ㄶ','ㄷ','ㄹ','ㄺ','ㄻ','ㄼ','ㄽ','ㄾ','ㄿ','ㅀ','ㅁ','ㅂ','ㅄ','ㅅ','ㅆ','ㅇ','ㅈ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+
+    // Vertical, Horizontal, Mixed Vowels
+    const VOWEL_VERTICAL = ['ㅏ','ㅐ','ㅑ','ㅒ','ㅓ','ㅔ','ㅕ','ㅖ','ㅣ']; // 9개
+    const VOWEL_HORIZONTAL = ['ㅗ','ㅛ','ㅜ','ㅠ','ㅡ']; // 5개
+    const VOWEL_MIXED = ['ㅘ','ㅙ','ㅚ','ㅝ','ㅞ','ㅟ','ㅢ']; // 7개
+    const JONG_LIST = JONGSEONG.slice(1); // 27개 받침
+
+    const DIGITS_PUNCT = ['0','1','2','3','4','5','6','7','8','9','!','?','.',',','~','-','(',')','\'','"','♡','☆'];
+    const ENG_UPPER = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+    const ENG_LOWER = 'abcdefghijklmnopqrstuvwxyz'.split('');
+
+    // Bounding Boxes (0..1000 coordinate space) for each of the 6 layout types
+    // Ensures that when students draw inside the guide box, their strokes align in any syllable!
+    const LAYOUT_BOXES = {
+      // Type 1: '가' 모양 (세로 모음 + 받침 없음)
+      ga: {
+        label: "'가' 모양 (세로형·받침 없음)",
+        sample: "가",
+        cho:  { x: 80,  y: 140, w: 380, h: 700 },
+        jung: { x: 480, y: 100, w: 420, h: 800 },
+        jong: null
+      },
+      // Type 2: '각' 모양 (세로 모음 + 받침 있음)
+      gak: {
+        label: "'각' 모양 (세로형·받침 있음)",
+        sample: "각",
+        cho:  { x: 90,  y: 90,  w: 370, h: 440 },
+        jung: { x: 480, y: 80,  w: 420, h: 470 },
+        jong: { x: 180, y: 575, w: 640, h: 345 }
+      },
+      // Type 3: '고' 모양 (가로 모음 + 받침 없음)
+      go: {
+        label: "'고' 모양 (가로형·받침 없음)",
+        sample: "고",
+        cho:  { x: 180, y: 100, w: 640, h: 430 },
+        jung: { x: 100, y: 560, w: 800, h: 320 },
+        jong: null
+      },
+      // Type 4: '곡' 모양 (가로 모음 + 받침 있음)
+      gok: {
+        label: "'곡' 모양 (가로형·받침 있음)",
+        sample: "곡",
+        cho:  { x: 200, y: 70,  w: 600, h: 310 },
+        jung: { x: 110, y: 405, w: 780, h: 210 },
+        jong: { x: 190, y: 640, w: 620, h: 290 }
+      },
+      // Type 5: '과' 모양 (혼합 모음 + 받침 없음)
+      gwa: {
+        label: "'과' 모양 (혼합형·받침 없음)",
+        sample: "과",
+        cho:  { x: 100, y: 100, w: 420, h: 390 },
+        jung: { x: 90,  y: 100, w: 820, h: 800 },
+        jong: null
+      },
+      // Type 6: '곽' 모양 (혼합 모음 + 받침 있음)
+      gwak: {
+        label: "'곽' 모양 (혼합형·받침 있음)",
+        sample: "곽",
+        cho:  { x: 110, y: 75,  w: 400, h: 310 },
+        jung: { x: 100, y: 75,  w: 800, h: 495 },
+        jong: { x: 180, y: 600, w: 640, h: 325 }
+      },
+      // Single Full Character (ASCII, Digits, or Whole Syllable Override)
+      single: {
+        label: "단독 글자",
+        box: { x: 120, y: 120, w: 760, h: 760 }
+      }
+    };
+
+    // Define the 13 Steps matching the screenshot
+    const STEPS = [
+      { id: 1,  title: "① 이름",          type: "name" },
+      { id: 2,  title: "② '가' 모양",     type: "jamo", layout: "ga",   desc: "받침이 없고 오른쪽에 모음이 오는 글자예요 (예: 가, 나, 다, 라)" },
+      { id: 3,  title: "③ '각' 모양",     type: "jamo", layout: "gak",  desc: "받침이 있고 오른쪽에 모음이 오는 글자예요 (예: 각, 난, 달, 맛)" },
+      { id: 4,  title: "④ '고' 모양",     type: "jamo", layout: "go",   desc: "받침이 없고 아래쪽에 모음이 오는 글자예요 (예: 고, 노, 두, 루)" },
+      { id: 5,  title: "⑤ '곡' 모양",     type: "jamo", layout: "gok",  desc: "받침이 있고 아래쪽에 모음이 오는 글자예요 (예: 곡, 논, 둘, 뭄)" },
+      { id: 6,  title: "⑥ '과' 모양",     type: "jamo", layout: "gwa",  desc: "받침이 없고 아래+오른쪽 모음이 만나는 글자예요 (예: 과, 놔, 뭐, 의)" },
+      { id: 7,  title: "⑦ '곽' 모양",     type: "jamo", layout: "gwak", desc: "받침이 있고 아래+오른쪽 모음이 만나는 글자예요 (예: 곽, 꿩, 빛, 쐰)" },
+      { id: 8,  title: "⑧ 숫자·문장부호", type: "chars", group: "digits", desc: "숫자와 문장부호를 반듯하게 써 보세요!" },
+      { id: 9,  title: "⑨ 영어 대문자",   type: "chars", group: "upper",  desc: "영어 알파벳 대문자 A부터 Z까지 써 보세요!" },
+      { id: 10, title: "⑩ 영어 소문자",   type: "chars", group: "lower",  desc: "영어 알파벳 소문자 a부터 z까지 써 보세요!" },
+      { id: 11, title: "⑪ 미리보기",      type: "preview" },
+      { id: 12, title: "⑫ 다듬기",        type: "refine" },
+      { id: 13, title: "⑬ 내려받기",      type: "download" }
+    ];
+
+    // Generate the list of items to draw for each step
+    function getItemsForStep(step) {
+      if (step.type === 'jamo') {
+        const items = [];
+        const ly = step.layout;
+        // Choseong (19) - In Elementary Friendly mode, we have primary sets for 'ga','go','gwa' and allow copying or customizing for 'gak','gok','gwak'
+        CHOSEONG.forEach((c) => {
+          const sampleVowel = (ly === 'ga' || ly === 'gak') ? 'ㅏ' : (ly === 'go' || ly === 'gok') ? 'ㅗ' : 'ㅘ';
+          const sampleJong  = (ly === 'gak' || ly === 'gok' || ly === 'gwak') ? 'ㄱ' : '';
+          items.push({
+            key: `cho_${ly}_${c}`,
+            role: 'cho',
+            layout: ly,
+            char: c,
+            label: `초성 ${c}`,
+            guideSyllable: composeHangul(c, sampleVowel, sampleJong)
+          });
+        });
+
+        // Jungseong matching this layout
+        const vowels = (ly === 'ga' || ly === 'gak') ? VOWEL_VERTICAL
+                     : (ly === 'go' || ly === 'gok') ? VOWEL_HORIZONTAL
+                     : VOWEL_MIXED;
+        vowels.forEach((v) => {
+          const sampleJong = (ly === 'gak' || ly === 'gok' || ly === 'gwak') ? 'ㄱ' : '';
+          items.push({
+            key: `jung_${ly}_${v}`,
+            role: 'jung',
+            layout: ly,
+            char: v,
+            label: `중성 ${v}`,
+            guideSyllable: composeHangul('ㄱ', v, sampleJong)
+          });
+        });
+
+        // Jongseong: To save elementary students from writing 27 jongseong 3 separate times,
+        // 'gak' collects the primary 27 jongseong, and 'gok'/'gwak' share them automatically unless refined in '다듬기' or toggled!
+        if (ly === 'gak') {
+          JONG_LIST.forEach((j) => {
+            items.push({
+              key: `jong_common_${j}`,
+              role: 'jong',
+              layout: ly,
+              char: j,
+              label: `받침 ${j}`,
+              guideSyllable: composeHangul('ㄱ', 'ㅏ', j)
+            });
+          });
+        }
+        return items;
+      }
+
+      if (step.type === 'chars') {
+        const list = step.group === 'digits' ? DIGITS_PUNCT
+                   : step.group === 'upper'  ? ENG_UPPER
+                   : ENG_LOWER;
+        return list.map(ch => ({
+          key: `char_${ch}`,
+          role: 'single',
+          layout: 'single',
+          char: ch,
+          label: ch === ' ' ? '띄어쓰기' : ch,
+          guideSyllable: ch
+        }));
+      }
+      return [];
+    }
+
+    // Application State
+    let state = {
+      currentStep: 1,
+      fontKorName: "나만의손글씨체",
+      fontEngName: "MyHandwritingFont",
+      studentName: "홍길동",
+      strokeWidth: 48, // in 1000-unit font space
+      previewSize: 40,
+      previewText: "무지개 너머 파란 하늘을 날아가는 작은 새를 찾았어요.\n닭과 괭이는 앉아서 뛴 거리를 쟀대요!\n쌍둥이 돼지는 꽃밭에서 춤을 춰요 1 2 3 ?\n선생님 사랑해요 ♡ ABC abc",
+      // Store recorded strokes by key: { [key]: Array<Array<{x:0..1, y:0..1}>> }
+      // Normalized 0..1 inside that item's target bounding box!
+      glyphs: {},
+      // Whole-syllable overrides from Step 12 ("한 글자 통째로 다시 쓰기"): { [char]: Array<Array<{x:0..1, y:0..1}>> }
+      customSyllables: {},
+      // Sub-indices for drawing steps
+      stepItemIndex: {},
+      // Step 12 ("다듬기") UI sub-state
+      refineMode: 'jamo', // 'jamo' | 'syllable'
+      refineRole: 'cho',  // 'cho' | 'jung' | 'jong'
+      refineJamo: 'ㄱ',
+      refineLayout: 'ga',
+      refineTargetSyllable: '가'
+    };
+
+    // Undo stack for active canvas
+    let activeCanvasController = null;
+
+    /********************************************************************
+     * 2. HANGUL UNICODE COMPOSITION / DECOMPOSITION UTILITIES
+     ********************************************************************/
+    function composeHangul(cho, jung, jong = '') {
+      const choIdx = CHOSEONG.indexOf(cho);
+      const jungIdx = JUNGSEONG.indexOf(jung);
+      const jongIdx = JONGSEONG.indexOf(jong);
+      if (choIdx < 0 || jungIdx < 0 || jongIdx < 0) return cho || jung || jong;
+      const code = 0xAC00 + (choIdx * 21 + jungIdx) * 28 + jongIdx;
+      return String.fromCharCode(code);
+    }
+
+    function decomposeHangul(char) {
+      const code = char.charCodeAt(0);
+      if (code < 0xAC00 || code > 0xD7A3) return null;
+      const offset = code - 0xAC00;
+      const jongIdx = offset % 28;
+      const jungIdx = ((offset - jongIdx) / 28) % 21;
+      const choIdx = Math.floor(((offset - jongIdx) / 28) / 21);
+      const cho = CHOSEONG[choIdx];
+      const jung = JUNGSEONG[jungIdx];
+      const jong = JONGSEONG[jongIdx];
+
+      let layout = 'ga';
+      const hasJong = jongIdx !== 0;
+      if (VOWEL_VERTICAL.includes(jung)) {
+        layout = hasJong ? 'gak' : 'ga';
+      } else if (VOWEL_HORIZONTAL.includes(jung)) {
+        layout = hasJong ? 'gok' : 'go';
+      } else {
+        layout = hasJong ? 'gwak' : 'gwa';
+      }
+      return { cho, jung, jong, layout, hasJong };
+    }
+
+    // Lookup strokes for a jamo with smart fallback across layouts so even partially drawn fonts render!
+    function getJamoStrokes(role, layout, char) {
+      const exactKey = `${role}_${layout}_${char}`;
+      if (state.glyphs[exactKey] && state.glyphs[exactKey].length > 0) {
+        return state.glyphs[exactKey];
+      }
+      if (role === 'jong') {
+        const commonKey = `jong_common_${char}`;
+        if (state.glyphs[commonKey] && state.glyphs[commonKey].length > 0) {
+          return state.glyphs[commonKey];
+        }
+      }
+      // Fallback across pairs (e.g., if 'gak' cho isn't drawn yet, fallback to 'ga' cho)
+      const fallbackOrder = {
+        ga: ['ga', 'gak', 'go', 'gok', 'gwa', 'gwak'],
+        gak: ['gak', 'ga', 'gok', 'go', 'gwak', 'gwa'],
+        go: ['go', 'gok', 'ga', 'gak', 'gwa', 'gwak'],
+        gok: ['gok', 'go', 'gak', 'ga', 'gwak', 'gwa'],
+        gwa: ['gwa', 'gwak', 'go', 'ga', 'gok', 'gak'],
+        gwak: ['gwak', 'gwa', 'gok', 'gak', 'go', 'ga']
+      }[layout] || ['ga', 'gak', 'go', 'gok', 'gwa', 'gwak'];
+
+      for (const fb of fallbackOrder) {
+        const k = `${role}_${fb}_${char}`;
+        if (state.glyphs[k] && state.glyphs[k].length > 0) {
+          return state.glyphs[k];
+        }
+      }
+      return null;
+    }
+
+    // Assemble all strokes in 0..1000 font coordinates for any single character
+    function getCharacterStrokes1000(char) {
+      // 1. Check if there is a whole-syllable custom override from Step 12
+      if (state.customSyllables[char] && state.customSyllables[char].length > 0) {
+        const box = LAYOUT_BOXES.single.box;
+        return mapNormalizedStrokesToBox(state.customSyllables[char], box);
+      }
+
+      // 2. Check if it's a decomposed Hangul syllable
+      const dec = decomposeHangul(char);
+      if (dec) {
+        const boxes = LAYOUT_BOXES[dec.layout];
+        const allStrokes = [];
+
+        const choStrokes = getJamoStrokes('cho', dec.layout, dec.cho);
+        if (choStrokes) {
+          allStrokes.push(...mapNormalizedStrokesToBox(choStrokes, boxes.cho));
+        }
+
+        const jungStrokes = getJamoStrokes('jung', dec.layout, dec.jung);
+        if (jungStrokes) {
+          allStrokes.push(...mapNormalizedStrokesToBox(jungStrokes, boxes.jung));
+        }
+
+        if (dec.hasJong && boxes.jong) {
+          const jongStrokes = getJamoStrokes('jong', dec.layout, dec.jong);
+          if (jongStrokes) {
+            allStrokes.push(...mapNormalizedStrokesToBox(jongStrokes, boxes.jong));
+          }
+        }
+        return allStrokes;
+      }
+
+      // 3. Check if it's an individual Jamo (e.g., ㅋㅋㅋ, ㅎㅎㅎ)
+      if (CHOSEONG.includes(char)) {
+        const st = getJamoStrokes('cho', 'ga', char);
+        if (st) return mapNormalizedStrokesToBox(st, LAYOUT_BOXES.single.box);
+      }
+      if (JUNGSEONG.includes(char)) {
+        const ly = VOWEL_VERTICAL.includes(char) ? 'ga' : VOWEL_HORIZONTAL.includes(char) ? 'go' : 'gwa';
+        const st = getJamoStrokes('jung', ly, char);
+        if (st) return mapNormalizedStrokesToBox(st, LAYOUT_BOXES.single.box);
+      }
+
+      // 4. Check ASCII / Digits / Punctuation
+      const charKey = `char_${char}`;
+      if (state.glyphs[charKey] && state.glyphs[charKey].length > 0) {
+        return mapNormalizedStrokesToBox(state.glyphs[charKey], LAYOUT_BOXES.single.box);
+      }
+
+      return [];
+    }
+
+    function mapNormalizedStrokesToBox(strokes, box) {
+      return strokes.map(stroke =>
+        stroke.map(pt => ({
+          x: box.x + pt.x * box.w,
+          y: box.y + pt.y * box.h
+        }))
+      );
+    }
+
+    /********************************************************************
+     * 3. PROGRESS CALCULATION & STEP NAVIGATION
+     ********************************************************************/
+    function isStepComplete(step) {
+      if (step.type === 'name') {
+        return Boolean(state.fontKorName.trim());
+      }
+      if (step.type === 'jamo' || step.type === 'chars') {
+        const items = getItemsForStep(step);
+        if (items.length === 0) return false;
+        return items.every(it => state.glyphs[it.key] && state.glyphs[it.key].length > 0);
+      }
+      return false;
+    }
+
+    function getStepProgress(step) {
+      const items = getItemsForStep(step);
+      const done = items.filter(it => state.glyphs[it.key] && state.glyphs[it.key].length > 0).length;
+      return { done, total: items.length };
+    }
+
+    function updateHeaderProgress() {
+      // Hangul Jamo steps (2..7)
+      let hangulDone = 0, hangulTotal = 0;
+      for (let i = 2; i <= 7; i++) {
+        const p = getStepProgress(STEPS[i - 1]);
+        hangulDone += p.done;
+        hangulTotal += p.total;
+      }
+      // Extra steps (8..10)
+      let extraDone = 0, extraTotal = 0;
+      for (let i = 8; i <= 10; i++) {
+        const p = getStepProgress(STEPS[i - 1]);
+        extraDone += p.done;
+        extraTotal += p.total;
+      }
+
+      document.getElementById('progressText').textContent = `한글 조각 ${hangulDone}/${hangulTotal}`;
+      document.getElementById('extraProgressText').textContent = `숫자·영문 ${extraDone}/${extraTotal}`;
+      document.getElementById('fontNameBadge').textContent = state.fontKorName || '나만의손글씨체';
+    }
+
+    function renderStepNav() {
+      const container = document.getElementById('stepNavContainer');
+      container.innerHTML = '';
+
+      STEPS.forEach(step => {
+        const active = state.currentStep === step.id;
+        const complete = isStepComplete(step);
+        const btn = document.createElement('button');
+
+        let classes = "step-pill px-2.5 py-1 rounded-full text-xs font-bold flex items-center gap-1 border ";
+        if (active) {
+          classes += "bg-slate-800 text-white border-slate-800 shadow-xs";
+        } else if (complete) {
+          classes += "bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100";
+        } else {
+          classes += "bg-white text-slate-600 border-slate-200 hover:bg-slate-50";
+        }
+
+        btn.className = classes;
+        btn.innerHTML = `
+          <span>${step.title}</span>
+          ${complete ? '<span class="text-emerald-600 font-black">✓</span>' : ''}
+        `;
+        btn.onclick = () => goToStep(step.id);
+        container.appendChild(btn);
+      });
+
+      updateHeaderProgress();
+    }
+
+    function goToStep(stepId) {
+      state.currentStep = stepId;
+      renderStepNav();
+      renderCurrentStep();
+      triggerAutoSaveIndicator();
+    }
+
+    /********************************************************************
+     * 4. STEP RENDERING ENGINE
+     ********************************************************************/
+    function renderCurrentStep() {
+      const step = STEPS.find(s => s.id === state.currentStep);
+      const container = document.getElementById('stepContent');
+      activeCanvasController = null;
+
+      if (step.type === 'name') {
+        renderStep1Name(container);
+      } else if (step.type === 'jamo' || step.type === 'chars') {
+        renderDrawingStep(container, step);
+      } else if (step.type === 'preview') {
+        renderStep11Preview(container);
+      } else if (step.type === 'refine') {
+        renderStep12Refine(container);
+      } else if (step.type === 'download') {
+        renderStep13Download(container);
+      }
+
+      lucide.createIcons();
+    }
+
+    /* ---------------- STEP 1: FONT NAME ---------------- */
+    function renderStep1Name(container) {
+      container.innerHTML = `
+        <div class="max-w-2xl mx-auto bg-white rounded-3xl shadow-sm border border-orange-100 p-6 sm:p-8">
+          <div class="flex items-center gap-3 mb-4">
+            <span class="px-3 py-1 rounded-full bg-orange-100 text-orange-700 font-bold text-xs">1단계</span>
+            <h2 class="text-xl sm:text-2xl font-title text-slate-800">나만의 손글씨 폰트 이름 짓기</h2>
+          </div>
+          <p class="text-slate-600 text-sm sm:text-base mb-6 leading-relaxed">
+            캔바(Canva), 워드, 한글, 파워포인트 글꼴 목록에 나타날 <b>멋진 폰트 이름</b>을 정해주세요!
+          </p>
+
+          <div class="space-y-5">
+            <div>
+              <label class="block text-sm font-bold text-slate-700 mb-1.5">만든 사람 이름 (학번·이름)</label>
+              <input id="inputStudentName" type="text" value="${escapeHtml(state.studentName)}"
+                placeholder="예: 3학년 2반 김초등"
+                class="w-full px-4 py-3 rounded-2xl border border-slate-200 focus:border-orange-500 focus:ring-2 focus:ring-orange-200 outline-none text-base font-medium transition" />
+            </div>
+
+            <div>
+              <label class="block text-sm font-bold text-slate-700 mb-1.5">한글 폰트 이름 (글꼴 목록에 표시돼요!)</label>
+              <input id="inputFontKorName" type="text" value="${escapeHtml(state.fontKorName)}"
+                placeholder="예: 준우준우체, 연어는맛있다체, 수학러버진형이체"
+                class="w-full px-4 py-3 rounded-2xl border border-slate-200 focus:border-orange-500 focus:ring-2 focus:ring-orange-200 outline-none text-lg font-bold text-orange-600 transition" />
+              <p class="text-xs text-slate-400 mt-1.5">팁: '내이름 + 글씨체' 또는 재미있는 별명으로 지으면 친구들과 구별하기 쉬워요!</p>
+            </div>
+
+            <div>
+              <label class="block text-sm font-bold text-slate-700 mb-1.5">영어 폰트 이름 (자동 생성·수정 가능)</label>
+              <input id="inputFontEngName" type="text" value="${escapeHtml(state.fontEngName)}"
+                placeholder="예: MyCuteHandwriting"
+                class="w-full px-4 py-3 rounded-2xl border border-slate-200 focus:border-orange-500 focus:ring-2 focus:ring-orange-200 outline-none text-base font-mono text-slate-600 transition" />
+            </div>
+          </div>
+
+          <!-- Helpful Guide Box for Elementary Students -->
+          <div class="mt-7 p-4 rounded-2xl bg-amber-50 border border-amber-200 flex gap-3 items-start">
+            <div class="w-8 h-8 rounded-xl bg-amber-400 text-white flex items-center justify-center shrink-0 mt-0.5 font-bold">!</div>
+            <div class="text-xs sm:text-sm text-amber-900 space-y-1 leading-relaxed">
+              <p class="font-bold">초등학생도 15분이면 완성하는 꿀팁!</p>
+              <p>1. <b>② '가' 모양 ~ ⑦ '곽' 모양</b>에서는 보라색 안내선 칸 안에 정성껏 자음과 모음을 써요.</p>
+              <p>2. <b>⑪ 미리보기</b>를 누르면 내가 안 쓴 글자까지 자동으로 합쳐져서 문장이 만들어져요!</p>
+              <p>3. <b>⑫ 다듬기</b>에서 어색한 자모나 글자를 고치면 진짜 폰트처럼 엄청 예뻐져요!</p>
+            </div>
+          </div>
+
+          <div class="mt-7 flex justify-end">
+            <button onclick="saveStep1AndNext()" class="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-bold text-base shadow-md flex items-center gap-2 transition">
+              <span>다음 단계로 ('가' 모양 쓰러 가기)</span>
+              <i data-lucide="arrow-right" class="w-5 h-5"></i>
+            </button>
+          </div>
+        </div>
+      `;
+
+      const korInput = document.getElementById('inputFontKorName');
+      const engInput = document.getElementById('inputFontEngName');
+      const stuInput = document.getElementById('inputStudentName');
+
+      korInput.addEventListener('input', (e) => {
+        state.fontKorName = e.target.value;
+        updateHeaderProgress();
+      });
+      engInput.addEventListener('input', (e) => {
+        state.fontEngName = e.target.value.replace(/[^a-zA-Z0-9_-]/g, '') || 'MyHandwritingFont';
+      });
+      stuInput.addEventListener('input', (e) => {
+        state.studentName = e.target.value;
+      });
+    }
+
+    function saveStep1AndNext() {
+      if (!state.fontKorName.trim()) {
+        state.fontKorName = "나만의손글씨체";
+      }
+      showToast(`'${state.fontKorName}' 이름으로 시작합니다!`);
+      goToStep(2);
+    }
+
+    /* ---------------- STEPS 2 ~ 10: DRAWING STEPS ---------------- */
+    function renderDrawingStep(container, step) {
+      const items = getItemsForStep(step);
+      if (state.stepItemIndex[step.id] === undefined) {
+        state.stepItemIndex[step.id] = 0;
+      }
+      const curIdx = Math.min(Math.max(0, state.stepItemIndex[step.id]), items.length - 1);
+      state.stepItemIndex[step.id] = curIdx;
+      const curItem = items[curIdx];
+      const progress = getStepProgress(step);
+
+      // Check if previous layout can be copied to save student effort
+      const canCopyFromPrev = (step.layout === 'gak' || step.layout === 'gok' || step.layout === 'gwak');
+
+      container.innerHTML = `
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
+          <!-- Left Panel: Item Grid & Instructions -->
+          <div class="md:col-span-5 bg-white rounded-3xl shadow-xs border border-slate-200/80 p-4 sm:p-5">
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <h2 class="text-lg sm:text-xl font-title text-slate-800">${step.title}</h2>
+              <div class="flex items-center gap-1.5">
+                ${progress.done < progress.total ? `
+                  <button onclick="fillRemainingInCurrentStep(${step.id})" class="px-2.5 py-1 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-800 font-bold text-xs flex items-center gap-1 transition" title="이 단계에서 아직 안 쓴 글자만 자동으로 채워요">
+                    <i data-lucide="wand-2" class="w-3 h-3"></i> 남은 ${progress.total - progress.done}칸 자동채우기
+                  </button>
+                ` : ''}
+                <span class="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 font-bold text-xs">
+                  ${progress.done} / ${progress.total} 완료
+                </span>
+              </div>
+            </div>
+            <p class="text-xs text-slate-500 mb-3">${step.desc}</p>
+
+            ${canCopyFromPrev ? `
+              <div class="mb-3 p-2.5 rounded-2xl bg-indigo-50/80 border border-indigo-100 flex items-center justify-between gap-2">
+                <div class="text-xs text-indigo-900">
+                  <b>빠른 복사 팁:</b> 받침 없는 모양에서 쓴 자음·모음을 가져올까요?
+                </div>
+                <button onclick="copyFromPairLayout('${step.layout}')" class="shrink-0 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs transition">
+                  가져오기
+                </button>
+              </div>
+            ` : ''}
+
+            <!-- Item Selector Chips -->
+            <div class="max-h-56 sm:max-h-64 overflow-y-auto pr-1 grid grid-cols-5 sm:grid-cols-6 md:grid-cols-5 lg:grid-cols-6 gap-1.5 mb-3" id="itemChipGrid">
+              ${items.map((item, idx) => {
+                const isDone = state.glyphs[item.key] && state.glyphs[item.key].length > 0;
+                const isSelected = idx === curIdx;
+                let btnCls = "py-2 px-1 rounded-xl text-sm font-bold border flex flex-col items-center justify-center transition ";
+                if (isSelected) {
+                  btnCls += "bg-indigo-600 text-white border-indigo-600 shadow-xs ring-2 ring-indigo-200";
+                } else if (isDone) {
+                  btnCls += "bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100";
+                } else {
+                  btnCls += "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100";
+                }
+                return `
+                  <button onclick="selectStepItem(${step.id}, ${idx})" class="${btnCls}">
+                    <span class="text-base leading-tight">${escapeHtml(item.char)}</span>
+                    <span class="text-[10px] opacity-75">${item.role === 'cho' ? '초성' : item.role === 'jung' ? '중성' : item.role === 'jong' ? '받침' : '글자'}</span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+
+            <!-- Live Syllable Preview Card -->
+            <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+              <div>
+                <div class="text-xs font-bold text-slate-500">현재 조합 예시 글자</div>
+                <div class="text-xs sm:text-sm text-slate-700 mt-0.5">
+                  <b>'${curItem.guideSyllable}'</b> 속에서 <span class="text-indigo-600 font-bold">[${curItem.label}]</span>의 위치를 확인하세요!
+                </div>
+              </div>
+              <canvas id="miniSyllablePreview" width="76" height="76" class="w-14 h-14 sm:w-16 sm:h-16 bg-white rounded-xl border border-slate-200 shadow-2xs shrink-0"></canvas>
+            </div>
+          </div>
+
+          <!-- Right Panel: Interactive Drawing Canvas -->
+          <div class="md:col-span-7 bg-white rounded-3xl shadow-xs border border-slate-200/80 p-4 sm:p-5 flex flex-col items-center">
+            <!-- Top Bar above Canvas -->
+            <div class="w-full flex flex-wrap items-center justify-between gap-2 mb-2.5">
+              <div class="flex items-center gap-2">
+                <span class="px-3 py-1 rounded-xl bg-indigo-600 text-white font-bold text-sm">
+                  ${curItem.label}
+                </span>
+                <span class="text-xs sm:text-sm text-slate-500">
+                  보라색 점선 네모 칸 안에 <b>${escapeHtml(curItem.char)}</b>만 예쁘게 써 주세요!
+                </span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button onclick="undoStroke()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1 transition">
+                  <i data-lucide="undo-2" class="w-4 h-4"></i> 한 획 취소
+                </button>
+                <button onclick="clearCurrentCanvas()" class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold flex items-center gap-1 transition">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i> 지우기
+                </button>
+              </div>
+            </div>
+
+            <!-- Drawing Canvas Container (Sized to fit 1366x768 Chromebook & iPad without scrolling) -->
+            <div class="relative w-full max-w-[360px] sm:max-w-[390px] aspect-square rounded-3xl border-2 border-indigo-200 bg-[#FAFBFD] overflow-hidden shadow-inner">
+              <canvas id="drawingCanvas" width="500" height="500" class="w-full h-full cursor-crosshair"></canvas>
+            </div>
+
+            <!-- Prev / Next Item Navigation -->
+            <div class="w-full max-w-[360px] sm:max-w-[390px] flex items-center justify-between gap-3 mt-3">
+              <button onclick="prevStepItem(${step.id})" class="px-4 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm flex items-center gap-1.5 transition">
+                <i data-lucide="chevron-left" class="w-4 h-4"></i> 이전 글자
+              </button>
+
+              <span class="text-xs font-bold text-slate-400">${curIdx + 1} / ${items.length} <span class="hidden sm:inline font-normal">(방향키 ← → 이동 가능)</span></span>
+
+              <button onclick="nextStepItem(${step.id})" class="px-5 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm flex items-center gap-1.5 shadow-sm transition">
+                <span>다음 글자</span>
+                <i data-lucide="chevron-right" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      // Initialize the interactive drawing canvas for `curItem`
+      setupDrawingCanvas(curItem, () => {
+        renderMiniSyllablePreview('miniSyllablePreview', curItem.guideSyllable);
+        renderStepNav();
+      });
+      renderMiniSyllablePreview('miniSyllablePreview', curItem.guideSyllable);
+    }
+
+    function selectStepItem(stepId, idx) {
+      state.stepItemIndex[stepId] = idx;
+      renderCurrentStep();
+    }
+
+    function prevStepItem(stepId) {
+      const step = STEPS.find(s => s.id === stepId);
+      const items = getItemsForStep(step);
+      let idx = state.stepItemIndex[stepId] || 0;
+      if (idx > 0) {
+        state.stepItemIndex[stepId] = idx - 1;
+        renderCurrentStep();
+      } else if (stepId > 1) {
+        goToStep(stepId - 1);
+      }
+    }
+
+    function nextStepItem(stepId) {
+      const step = STEPS.find(s => s.id === stepId);
+      const items = getItemsForStep(step);
+      let idx = state.stepItemIndex[stepId] || 0;
+      if (idx < items.length - 1) {
+        state.stepItemIndex[stepId] = idx + 1;
+        renderCurrentStep();
+      } else if (stepId < STEPS.length) {
+        showToast(`${step.title} 단계를 마쳤어요! 다음 단계로 이동합니다.`);
+        goToStep(stepId + 1);
+      }
+    }
+
+    function copyFromPairLayout(targetLayout) {
+      const sourceMap = { gak: 'ga', gok: 'go', gwak: 'gwa' };
+      const srcLayout = sourceMap[targetLayout];
+      if (!srcLayout) return;
+
+      let copied = 0;
+      CHOSEONG.forEach(c => {
+        const srcK = `cho_${srcLayout}_${c}`;
+        const dstK = `cho_${targetLayout}_${c}`;
+        if (state.glyphs[srcK] && (!state.glyphs[dstK] || state.glyphs[dstK].length === 0)) {
+          state.glyphs[dstK] = JSON.parse(JSON.stringify(state.glyphs[srcK]));
+          copied++;
+        }
+      });
+
+      const vowels = targetLayout === 'gak' ? VOWEL_VERTICAL : targetLayout === 'gok' ? VOWEL_HORIZONTAL : VOWEL_MIXED;
+      vowels.forEach(v => {
+        const srcK = `jung_${srcLayout}_${v}`;
+        const dstK = `jung_${targetLayout}_${v}`;
+        if (state.glyphs[srcK] && (!state.glyphs[dstK] || state.glyphs[dstK].length === 0)) {
+          state.glyphs[dstK] = JSON.parse(JSON.stringify(state.glyphs[srcK]));
+          copied++;
+        }
+      });
+
+      showToast(`${copied}개의 자모 모양을 복사했어요! 필요한 글자만 다듬어 보세요.`);
+      renderStepNav();
+      renderCurrentStep();
+    }
+
+    /* ---------------- STEP 11: PREVIEW (Matches Screenshot 1 Top) ---------------- */
+    function renderStep11Preview(container) {
+      const repSyllables = [
+        { char: '가', desc: '세로형 · 종성 없음' },
+        { char: '고', desc: '가로형 · 종성 없음' },
+        { char: '과', desc: '혼합형 · 종성 없음' },
+        { char: '각', desc: '세로형 · 종성 있음' },
+        { char: '곡', desc: '가로형 · 종성 있음' },
+        { char: '곽', desc: '혼합형 · 종성 있음' }
+      ];
+      const checkChars = ['한','글','폰','트','사','랑','해','요','꽃','별','꿈','1','2','3','A','B','a','b'];
+
+      container.innerHTML = `
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-5">
+          <!-- Left: Representative 6-Layout Characters -->
+          <div class="md:col-span-6 bg-white rounded-3xl shadow-xs border border-slate-200/80 p-5">
+            <h2 class="text-lg font-bold text-slate-800 mb-1">대표 글자 (6가지 배치)</h2>
+            <p class="text-xs text-slate-400 mb-3">위: 종성 없음 · 아래: 종성 있음 / 왼쪽부터 세로형 · 가로형 · 혼합형</p>
+
+            <div class="grid grid-cols-3 gap-2.5 mb-5">
+              ${repSyllables.map((item, i) => `
+                <div onclick="jumpToRefineSyllable('${item.char}')" class="cursor-pointer group rounded-2xl border border-slate-200 hover:border-indigo-400 bg-slate-50/60 p-2.5 flex flex-col items-center transition">
+                  <canvas id="repCanvas_${i}" width="130" height="130" class="w-20 h-20 sm:w-24 sm:h-24 bg-white rounded-xl border border-slate-100 mb-1.5"></canvas>
+                  <span class="text-[11px] font-medium text-slate-400 group-hover:text-indigo-600 text-center">${item.desc}</span>
+                </div>
+              `).join('')}
+            </div>
+
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="text-sm font-bold text-slate-700">확인 글자 (클릭하면 다듬기로 이동해요)</h3>
+              <span class="text-xs text-indigo-600 font-bold">어색한 글자는 클릭!</span>
+            </div>
+            <div class="grid grid-cols-6 sm:grid-cols-9 gap-1.5">
+              ${checkChars.map((ch, idx) => `
+                <div onclick="jumpToRefineSyllable('${ch}')" class="cursor-pointer rounded-xl border border-slate-200 hover:border-indigo-400 bg-white p-1.5 flex flex-col items-center transition">
+                  <canvas id="chkCanvas_${idx}" width="64" height="64" class="w-10 h-10"></canvas>
+                  <span class="text-[10px] text-slate-400">${ch}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- Right: Live Sentence Tester -->
+          <div class="md:col-span-6 bg-white rounded-3xl shadow-xs border border-slate-200/80 p-5 flex flex-col">
+            <div class="flex items-center justify-between mb-2">
+              <h2 class="text-lg font-bold text-slate-800">내 문장 써 보기</h2>
+              <span class="text-xs text-slate-400">직접 쓰지 않은 글자도 나와요!</span>
+            </div>
+
+            <!-- Editable Text Input -->
+            <textarea id="sentenceInput" rows="3"
+              placeholder="여기에 보고 싶은 문장을 자유롭게 입력해 보세요!"
+              class="w-full p-3.5 rounded-2xl border border-slate-200 focus:border-indigo-500 outline-none text-sm text-slate-700 mb-3 resize-none">${escapeHtml(state.previewText)}</textarea>
+
+            <!-- Rendered Handwriting Paper Area -->
+            <div class="flex-1 min-h-[250px] max-h-[340px] overflow-y-auto rounded-2xl border-2 border-slate-200 bg-[#FFFDF9] p-4 shadow-inner">
+              <canvas id="sentenceCanvas" class="w-full"></canvas>
+            </div>
+
+            <!-- Sliders for Font Size & Stroke Thickness -->
+            <div class="mt-4 pt-3 border-t border-slate-100 space-y-3">
+              <div class="flex items-center gap-4">
+                <span class="text-xs font-bold text-slate-500 w-16">글자 크기</span>
+                <input id="sliderPreviewSize" type="range" min="24" max="72" value="${state.previewSize}" class="flex-1 accent-indigo-600" />
+                <span id="labelPreviewSize" class="text-xs font-bold text-slate-700 w-8 text-right">${state.previewSize}</span>
+              </div>
+              <div class="flex items-center gap-4">
+                <span class="text-xs font-bold text-slate-500 w-16">글씨 굵기</span>
+                <input id="sliderStrokeWidth" type="range" min="24" max="80" value="${state.strokeWidth}" class="flex-1 accent-indigo-600" />
+                <span id="labelStrokeWidth" class="text-xs font-bold text-slate-700 w-8 text-right">${state.strokeWidth}</span>
+              </div>
+            </div>
+
+            <!-- Direct Save Buttons right inside Step 11 (Preview) -->
+            <div class="mt-4 pt-3 border-t border-slate-100">
+              <div class="text-xs font-bold text-slate-600 mb-2 flex items-center justify-between">
+                <span>📥 미리보기 화면에서 바로 파일 저장하기</span>
+                <span class="text-[11px] text-indigo-600 font-medium">⑬번 단계로 가지 않고 여기서도 바로 저장돼요!</span>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <button onclick="downloadPreviewSentenceImage()" class="py-2.5 px-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-2xs transition">
+                  <i data-lucide="image" class="w-3.5 h-3.5"></i>
+                  <span>문장 이미지(.png)</span>
+                </button>
+                <button onclick="generateAndDownloadFont('ttf')" class="py-2.5 px-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-2xs transition">
+                  <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                  <span>TTF 폰트 저장</span>
+                </button>
+                <button onclick="generateAndDownloadFont('otf')" class="py-2.5 px-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-2xs transition">
+                  <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                  <span>OTF 폰트 저장</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Callout to Step 12 -->
+            <div class="mt-3 p-3.5 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-3">
+              <div class="text-xs text-amber-900">
+                <b>잠깐!</b> 아직 못 써서 회색으로 나오는 글자가 있거나 위치가 어색한가요?
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button onclick="openAutoFillModal()" class="px-3 py-2 rounded-xl bg-amber-200 hover:bg-amber-300 text-amber-950 font-bold text-xs transition">
+                  빈칸 자동채우기
+                </button>
+                <button onclick="goToStep(12)" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs transition">
+                  다듬으러 가기 →
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      // Render Representative 6 cards
+      repSyllables.forEach((item, i) => {
+        renderMiniSyllablePreview(`repCanvas_${i}`, item.char);
+      });
+      checkChars.forEach((ch, idx) => {
+        renderMiniSyllablePreview(`chkCanvas_${idx}`, ch);
+      });
+
+      const sentenceInput = document.getElementById('sentenceInput');
+      const sizeSlider = document.getElementById('sliderPreviewSize');
+      const widthSlider = document.getElementById('sliderStrokeWidth');
+
+      const redrawSentence = () => {
+        renderSentenceOnCanvas('sentenceCanvas', state.previewText, state.previewSize);
+      };
+
+      sentenceInput.addEventListener('input', (e) => {
+        state.previewText = e.target.value;
+        redrawSentence();
+      });
+
+      sizeSlider.addEventListener('input', (e) => {
+        state.previewSize = parseInt(e.target.value, 10);
+        document.getElementById('labelPreviewSize').textContent = state.previewSize;
+        redrawSentence();
+      });
+
+      widthSlider.addEventListener('input', (e) => {
+        state.strokeWidth = parseInt(e.target.value, 10);
+        document.getElementById('labelStrokeWidth').textContent = state.strokeWidth;
+        repSyllables.forEach((item, i) => renderMiniSyllablePreview(`repCanvas_${i}`, item.char));
+        checkChars.forEach((ch, idx) => renderMiniSyllablePreview(`chkCanvas_${idx}`, ch));
+        redrawSentence();
+      });
+
+      setTimeout(redrawSentence, 20);
+    }
+
+    function jumpToRefineSyllable(char) {
+      const dec = decomposeHangul(char);
+      if (dec) {
+        state.refineMode = 'jamo';
+        state.refineLayout = dec.layout;
+        state.refineRole = 'cho';
+        state.refineJamo = dec.cho;
+      } else {
+        state.refineMode = 'syllable';
+        state.refineTargetSyllable = char;
+      }
+      goToStep(12);
+    }
+
+    /* ---------------- STEP 12: REFINE ("다듬기" - Matches Screenshot 1 Bottom) ---------------- */
+    function renderStep12Refine(container) {
+      const isJamoMode = state.refineMode === 'jamo';
+
+      // Available jamo list for the selected role
+      let jamoList = CHOSEONG;
+      if (state.refineRole === 'jung') {
+        jamoList = JUNGSEONG;
+      } else if (state.refineRole === 'jong') {
+        jamoList = JONG_LIST;
+      }
+      if (!jamoList.includes(state.refineJamo)) {
+        state.refineJamo = jamoList[0];
+      }
+
+      // If role === 'jung', automatically match layout family so the vowel makes sense
+      if (state.refineRole === 'jung') {
+        const hasJong = ['gak','gok','gwak'].includes(state.refineLayout);
+        if (VOWEL_VERTICAL.includes(state.refineJamo)) {
+          state.refineLayout = hasJong ? 'gak' : 'ga';
+        } else if (VOWEL_HORIZONTAL.includes(state.refineJamo)) {
+          state.refineLayout = hasJong ? 'gok' : 'go';
+        } else {
+          state.refineLayout = hasJong ? 'gwak' : 'gwa';
+        }
+      }
+      if (state.refineRole === 'jong' && ['ga','go','gwa'].includes(state.refineLayout)) {
+        state.refineLayout = 'gak';
+      }
+
+      // Build current item descriptor for the canvas
+      let refineItem;
+      if (isJamoMode) {
+        const ly = state.refineLayout;
+        const sampleCho = state.refineRole === 'cho' ? state.refineJamo : 'ㄱ';
+        const sampleJung = state.refineRole === 'jung'
+          ? state.refineJamo
+          : (ly === 'ga' || ly === 'gak') ? 'ㅏ' : (ly === 'go' || ly === 'gok') ? 'ㅗ' : 'ㅘ';
+        const sampleJong = state.refineRole === 'jong'
+          ? state.refineJamo
+          : (ly === 'gak' || ly === 'gok' || ly === 'gwak') ? 'ㄱ' : '';
+
+        const key = (state.refineRole === 'jong' && ly === 'gak')
+          ? `jong_common_${state.refineJamo}`
+          : `${state.refineRole}_${ly}_${state.refineJamo}`;
+
+        refineItem = {
+          key,
+          role: state.refineRole,
+          layout: ly,
+          char: state.refineJamo,
+          label: `${state.refineRole === 'cho' ? '초성' : state.refineRole === 'jung' ? '중성' : '종성(받침)'} ${state.refineJamo} (${LAYOUT_BOXES[ly].sample} 배치)`,
+          guideSyllable: composeHangul(sampleCho, sampleJung, sampleJong)
+        };
+      } else {
+        const ch = (state.refineTargetSyllable || '가').charAt(0);
+        refineItem = {
+          key: `custom_${ch}`,
+          role: 'customSyllable',
+          layout: 'single',
+          char: ch,
+          label: `'${ch}' 한 글자 통째로 다시 쓰기`,
+          guideSyllable: ch
+        };
+      }
+
+      const layoutCards = [
+        { id: 'ga',   char: '가', sub: '세로·무받침' },
+        { id: 'go',   char: '고', sub: '가로·무받침' },
+        { id: 'gwa',  char: '과', sub: '혼합·무받침' },
+        { id: 'gak',  char: '각', sub: '세로·받침' },
+        { id: 'gok',  char: '곡', sub: '가로·받침' },
+        { id: 'gwak', char: '곽', sub: '혼합·받침' }
+      ];
+
+      container.innerHTML = `
+        <div class="bg-white rounded-3xl shadow-sm border border-slate-200/80 p-5 sm:p-6">
+          <!-- Mode Switch Tabs (Exactly like Screenshot 1 bottom) -->
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-5 pb-4 border-b border-slate-100">
+            <div class="flex items-center gap-2">
+              <button onclick="setRefineMode('jamo')" class="px-4 py-2 rounded-full text-xs sm:text-sm font-bold transition ${isJamoMode ? 'bg-indigo-600 text-white shadow-xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
+                배치별 자모 모양 다 고치기
+              </button>
+              <button onclick="setRefineMode('syllable')" class="px-4 py-2 rounded-full text-xs sm:text-sm font-bold transition ${!isJamoMode ? 'bg-indigo-600 text-white shadow-xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
+                한 글자 통째로 다시 쓰기
+              </button>
+            </div>
+            <span class="text-xs font-bold text-amber-700 bg-amber-50 px-3 py-1.5 rounded-full border border-amber-200">
+              💡 초/중/종성 하나하나 눌러서 다시 쓰기! 다듬기 잘할수록 예쁘게 나와요!
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+            <!-- Left Selector Panel -->
+            <div class="md:col-span-5 space-y-4">
+              ${isJamoMode ? `
+                <!-- 1. 어떤 소리? (초성 / 중성 / 종성) -->
+                <div>
+                  <div class="text-xs font-bold text-slate-500 mb-2">① 어떤 소리?</div>
+                  <div class="grid grid-cols-3 gap-2">
+                    ${[
+                      { id: 'cho',  label: '초성 (첫소리)' },
+                      { id: 'jung', label: '중성 (가운데소리)' },
+                      { id: 'jong', label: '종성 (받침)' }
+                    ].map(r => `
+                      <button onclick="setRefineRole('${r.id}')" class="py-2.5 px-3 rounded-xl font-bold text-xs sm:text-sm border transition ${state.refineRole === r.id ? 'bg-rose-50 border-rose-400 text-rose-700 shadow-2xs' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'}">
+                        ${r.label}
+                      </button>
+                    `).join('')}
+                  </div>
+                </div>
+
+                <!-- 2. 어떤 자모? -->
+                <div>
+                  <div class="text-xs font-bold text-slate-500 mb-2">② 어떤 자모?</div>
+                  <div class="grid grid-cols-7 gap-1.5">
+                    ${jamoList.map(jm => `
+                      <button onclick="setRefineJamo('${jm}')" class="py-2 rounded-xl font-bold text-sm border transition ${state.refineJamo === jm ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}">
+                        ${jm}
+                      </button>
+                    `).join('')}
+                  </div>
+                </div>
+
+                <!-- 3. 어떤 배치 모양? (가/고/과/각/곡/곽) -->
+                <div>
+                  <div class="text-xs font-bold text-slate-500 mb-2">③ 어떤 배치에서 고칠까요? (6가지 배치 실시간 미리보기)</div>
+                  <div class="grid grid-cols-3 gap-2">
+                    ${layoutCards.map(lc => {
+                      const active = state.refineLayout === lc.id;
+                      return `
+                        <button onclick="setRefineLayout('${lc.id}')" class="p-2 rounded-2xl border flex flex-col items-center transition ${active ? 'border-indigo-600 bg-indigo-50/50 ring-2 ring-indigo-200' : 'border-slate-200 bg-white hover:bg-slate-50'}">
+                          <canvas id="refineMini_${lc.id}" width="72" height="72" class="w-12 h-12 sm:w-14 sm:h-14"></canvas>
+                          <span class="text-[11px] font-bold text-slate-600 mt-1">${lc.char} (${lc.sub})</span>
+                        </button>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+              ` : `
+                <!-- Whole Syllable Override Mode -->
+                <div class="space-y-4">
+                  <div>
+                    <label class="block text-xs font-bold text-slate-500 mb-1.5">통째로 다시 쓸 한 글자를 입력하세요</label>
+                    <div class="flex gap-2">
+                      <input id="inputCustomSyllable" type="text" maxlength="1" value="${escapeHtml(state.refineTargetSyllable)}"
+                        class="w-24 text-center text-2xl font-bold py-2.5 rounded-2xl border-2 border-indigo-300 focus:border-indigo-600 outline-none" />
+                      <button onclick="applyCustomSyllableInput()" class="px-4 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm">
+                        이 글자 불러오기
+                      </button>
+                    </div>
+                    <p class="text-xs text-slate-500 mt-2">
+                      예: 내 이름 글자나 자주 쓰는 글자(예: <b>뷁, 갹, 사랑</b> 등)를 한 칸에 통째로 직접 그릴 수 있어요!
+                    </p>
+                  </div>
+
+                  <div>
+                    <div class="text-xs font-bold text-slate-500 mb-2">내가 통째로 다시 쓴 글자 목록</div>
+                    <div class="flex flex-wrap gap-1.5">
+                      ${Object.keys(state.customSyllables).filter(k => state.customSyllables[k]?.length > 0).map(ch => `
+                        <button onclick="selectCustomSyllable('${ch}')" class="px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold text-sm">
+                          ${escapeHtml(ch)}
+                        </button>
+                      `).join('') || '<span class="text-xs text-slate-400">아직 통째로 다시 쓴 글자가 없어요.</span>'}
+                    </div>
+                  </div>
+                </div>
+              `}
+            </div>
+
+            <!-- Right Interactive Refine Canvas -->
+            <div class="md:col-span-7 flex flex-col items-center">
+              <div class="w-full flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                <div class="flex items-center gap-2">
+                  <span class="px-3 py-1 rounded-xl bg-indigo-600 text-white font-bold text-sm">
+                    ${refineItem.label}
+                  </span>
+                  <span class="text-xs text-slate-500">회색 안내 글자에 맞춰 보라색으로 다시 써 보세요!</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <button onclick="undoStroke()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1">
+                    <i data-lucide="undo-2" class="w-4 h-4"></i> 한 획 취소
+                  </button>
+                  <button onclick="clearCurrentCanvas()" class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold flex items-center gap-1">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i> 지우고 다시 쓰기
+                  </button>
+                </div>
+              </div>
+
+              <div class="relative w-full max-w-[360px] sm:max-w-[390px] aspect-square rounded-3xl border-2 border-indigo-200 bg-[#FAFBFD] overflow-hidden shadow-inner">
+                <canvas id="drawingCanvas" width="500" height="500" class="w-full h-full cursor-crosshair"></canvas>
+              </div>
+
+              <div class="w-full max-w-[360px] sm:max-w-[390px] mt-3 flex items-center justify-between">
+                <button onclick="goToStep(11)" class="px-4 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs sm:text-sm flex items-center gap-1.5">
+                  <i data-lucide="eye" class="w-4 h-4"></i> ⑪ 미리보기로 돌아가기
+                </button>
+                <button onclick="goToStep(13)" class="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow-sm">
+                  <span>⑬ 폰트 파일 내려받기</span>
+                  <i data-lucide="download" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const updateMiniPreviews = () => {
+        if (!isJamoMode) return;
+        layoutCards.forEach(lc => {
+          const c = state.refineRole === 'cho' ? state.refineJamo : 'ㄱ';
+          const v = state.refineRole === 'jung'
+            ? state.refineJamo
+            : (lc.id === 'ga' || lc.id === 'gak') ? 'ㅏ' : (lc.id === 'go' || lc.id === 'gok') ? 'ㅗ' : 'ㅘ';
+          const j = state.refineRole === 'jong'
+            ? state.refineJamo
+            : (lc.id === 'gak' || lc.id === 'gok' || lc.id === 'gwak') ? 'ㄱ' : '';
+          renderMiniSyllablePreview(`refineMini_${lc.id}`, composeHangul(c, v, j));
+        });
+      };
+
+      setupDrawingCanvas(refineItem, () => {
+        updateMiniPreviews();
+        renderStepNav();
+      });
+      updateMiniPreviews();
+    }
+
+    function setRefineMode(mode) {
+      state.refineMode = mode;
+      renderCurrentStep();
+    }
+    function setRefineRole(role) {
+      state.refineRole = role;
+      renderCurrentStep();
+    }
+    function setRefineJamo(jm) {
+      state.refineJamo = jm;
+      renderCurrentStep();
+    }
+    function setRefineLayout(ly) {
+      state.refineLayout = ly;
+      renderCurrentStep();
+    }
+    function applyCustomSyllableInput() {
+      const val = document.getElementById('inputCustomSyllable')?.value?.trim();
+      if (val) {
+        state.refineTargetSyllable = val.charAt(0);
+        renderCurrentStep();
+      }
+    }
+    function selectCustomSyllable(ch) {
+      state.refineTargetSyllable = ch;
+      renderCurrentStep();
+    }
+
+    /* ---------------- STEP 13: DOWNLOAD (2 FONT FORMATS: TTF & OTF + CANVA GUIDE) ---------------- */
+    function renderStep13Download(container) {
+      container.innerHTML = `
+        <div class="max-w-4xl mx-auto space-y-6">
+          <!-- Main Download Card -->
+          <div class="bg-white rounded-3xl shadow-sm border border-orange-100 p-6 sm:p-8">
+            <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+              <div>
+                <span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 font-bold text-xs">완성 축하해요! 🎉</span>
+                <h2 class="text-2xl sm:text-3xl font-title text-slate-800 mt-2">
+                  '${escapeHtml(state.fontKorName)}' 폰트 파일 내려받기 (2가지 형식)
+                </h2>
+                <p class="text-sm text-slate-600 mt-1">
+                  컴퓨터, 태블릿, 캔바(Canva), 파워포인트, 한글 어디서나 쓸 수 있도록 <b>2가지 폰트 파일(.ttf / .otf)</b>을 모두 준비했어요!
+                </p>
+              </div>
+            </div>
+
+            <!-- Options before build -->
+            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 mb-6 flex flex-wrap items-center justify-between gap-4">
+              <div class="flex items-center gap-3">
+                <i data-lucide="layers" class="w-5 h-5 text-indigo-600"></i>
+                <div>
+                  <div class="text-sm font-bold text-slate-800">수록 글자 범위 선택 & 다 못 쓴 빈칸 자동 보완</div>
+                  <div class="text-xs text-slate-500">다 못 채운 친구들도 걱정 마세요! 다운로드할 때 못 쓴 글자는 내 글씨와 어울리게 자동으로 채워서 완성해 줍니다.</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <button onclick="openAutoFillModal()" class="px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold flex items-center gap-1 transition">
+                  <i data-lucide="wand-2" class="w-3.5 h-3.5"></i> 빈칸 미리 채우기
+                </button>
+                <select id="glyphScopeSelect" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700">
+                  <option value="quick">빠른 생성 · 핵심 한글 550자 + 내 문장 + 영문·숫자 (1초 완성!)</option>
+                  <option value="standard" selected>초등 필수 한글 2,350자 + 영문·숫자 (권장)</option>
+                  <option value="extended">확장 한글 4,500자 + 영문·숫자 (대부분의 글자 포함)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- 2 Font Download Buttons -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <!-- Format 1: TTF -->
+              <div class="p-5 rounded-3xl border-2 border-indigo-200 bg-gradient-to-br from-indigo-50/70 to-white flex flex-col justify-between">
+                <div>
+                  <div class="flex items-center justify-between mb-2">
+                    <span class="px-3 py-1 rounded-full bg-indigo-600 text-white text-xs font-bold">방식 1 · 가장 많이 써요!</span>
+                    <span class="font-mono text-sm font-black text-indigo-600">.TTF</span>
+                  </div>
+                  <h3 class="text-lg font-bold text-slate-900 mb-1">TTF 폰트 파일 내려받기</h3>
+                  <p class="text-xs text-slate-600 leading-relaxed mb-4">
+                    <b>트루타입(TrueType)</b> 글꼴 파일이에요. <b>캔바(Canva)</b>, 윈도우 컴퓨터, 구글 클래스룸 과제 제출, MS 워드·파워포인트·한글에서 완벽하게 작동해요!
+                  </p>
+                </div>
+                <button onclick="generateAndDownloadFont('ttf')" class="w-full py-3.5 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-md flex items-center justify-center gap-2 transition">
+                  <i data-lucide="download" class="w-5 h-5"></i>
+                  <span>${escapeHtml(state.fontKorName)}.ttf 다운로드</span>
+                </button>
+              </div>
+
+              <!-- Format 2: OTF -->
+              <div class="p-5 rounded-3xl border-2 border-emerald-200 bg-gradient-to-br from-emerald-50/70 to-white flex flex-col justify-between">
+                <div>
+                  <div class="flex items-center justify-between mb-2">
+                    <span class="px-3 py-1 rounded-full bg-emerald-600 text-white text-xs font-bold">방식 2 · 그래픽·맥북·인쇄용!</span>
+                    <span class="font-mono text-sm font-black text-emerald-600">.OTF</span>
+                  </div>
+                  <h3 class="text-lg font-bold text-slate-900 mb-1">OTF 폰트 파일 내려받기</h3>
+                  <p class="text-xs text-slate-600 leading-relaxed mb-4">
+                    <b>오픈타입(OpenType)</b> 글꼴 파일이에요. 아이패드, 맥북(Mac), 미리캔버스, 캔바(Canva), 고화질 활동지·안내문 인쇄에 아주 좋아요!
+                  </p>
+                </div>
+                <button onclick="generateAndDownloadFont('otf')" class="w-full py-3.5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md flex items-center justify-center gap-2 transition">
+                  <i data-lucide="download" class="w-5 h-5"></i>
+                  <span>${escapeHtml(state.fontKorName)}.otf 다운로드</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Generation Progress Bar -->
+            <div id="fontGenStatus" class="hidden mt-5 p-4 rounded-2xl bg-indigo-950 text-white">
+              <div class="flex items-center justify-between text-xs font-bold mb-2">
+                <span id="fontGenStatusText">한글 자모를 조합하여 폰트 파일을 만들고 있어요...</span>
+                <span id="fontGenPercent">0%</span>
+              </div>
+              <div class="w-full h-2.5 bg-indigo-900 rounded-full overflow-hidden">
+                <div id="fontGenBar" class="h-full bg-amber-400 transition-all duration-150" style="width: 0%"></div>
+              </div>
+              <!-- Manual Fallback Link Box (in case browser blocks automatic download) -->
+              <div id="manualDownloadBox" class="hidden mt-4 pt-3 border-t border-indigo-800/80 flex flex-wrap items-center justify-between gap-3">
+                <span class="text-xs text-amber-300 font-bold">
+                  💡 혹시 자동 다운로드가 차단되었나요? 오른쪽 버튼을 직접 눌러 저장하세요!
+                </span>
+                <div id="manualDownloadLinks" class="flex flex-wrap items-center gap-2"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Canva & Classroom Upload Guide (Matching User's Screenshots 8~12) -->
+          <div class="bg-white rounded-3xl shadow-sm border border-slate-200/80 p-6 sm:p-8">
+            <h3 class="text-lg sm:text-xl font-title text-slate-800 mb-4 flex items-center gap-2">
+              <span class="w-7 h-7 rounded-lg bg-amber-400 text-slate-900 flex items-center justify-center font-sans font-black text-sm">팁</span>
+              캔바(Canva)에 우리 반 손글씨 폰트 올리는 방법!
+            </h3>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs sm:text-sm">
+              <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                <div class="font-black text-indigo-600 mb-1">STEP 1. 파일 제출하기</div>
+                <p class="text-slate-600 leading-relaxed">
+                  위에서 내려받은 <b>.ttf</b> 또는 <b>.otf</b> 글꼴 파일을 구글 클래스룸이나 패들렛 과제방에 올려 선생님께 제출해요.
+                </p>
+              </div>
+              <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                <div class="font-black text-indigo-600 mb-1">STEP 2. 캔바에 글꼴 업로드</div>
+                <p class="text-slate-600 leading-relaxed">
+                  캔바에서 글틀을 하나 만들고 <b>[글꼴 수정 버튼] → 맨 아래 [글꼴 업로드]</b> 또는 <b>[브랜드 센터 → 글꼴]</b>에서 파일을 올려요!
+                </p>
+              </div>
+              <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                <div class="font-black text-indigo-600 mb-1">STEP 3. 편지·활동지 만들기</div>
+                <p class="text-slate-600 leading-relaxed">
+                  글꼴 목록에서 내 이름의 손글씨체를 골라 선생님께 편지를 쓰거나 학급 안내문·활동지를 멋지게 꾸며 보세요!
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    /********************************************************************
+     * 5. INTERACTIVE CANVAS DRAWING & GUIDE RENDERING
+     ********************************************************************/
+    function setupDrawingCanvas(item, onUpdate) {
+      const canvas = document.getElementById('drawingCanvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+
+      // Determine target box in 1000x1000 space
+      let targetBox = LAYOUT_BOXES.single.box;
+      if (item.role === 'cho' || item.role === 'jung' || item.role === 'jong') {
+        targetBox = LAYOUT_BOXES[item.layout][item.role];
+      }
+
+      // Retrieve stored normalized strokes
+      const getStoredStrokes = () => {
+        if (item.role === 'customSyllable') {
+          if (!state.customSyllables[item.char]) state.customSyllables[item.char] = [];
+          return state.customSyllables[item.char];
+        } else {
+          if (!state.glyphs[item.key]) state.glyphs[item.key] = [];
+          return state.glyphs[item.key];
+        }
+      };
+
+      let isDrawing = false;
+      let currentStroke = [];
+
+      function renderCanvas() {
+        const W = canvas.width;
+        const H = canvas.height;
+        const scale = W / 1000;
+
+        ctx.clearRect(0, 0, W, H);
+
+        // 1. Subtle Grid Lines
+        ctx.save();
+        ctx.strokeStyle = '#E2E8F0';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.moveTo(W / 2, 0); ctx.lineTo(W / 2, H);
+        ctx.moveTo(0, H / 2); ctx.lineTo(W, H / 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // 2. Draw Ghost Guide Character so students see the context syllable (like Screenshot 1 bottom)
+        ctx.save();
+        ctx.fillStyle = '#E2E8F0';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = `bold ${Math.round(W * 0.72)}px "Noto Sans KR", sans-serif`;
+        ctx.fillText(item.guideSyllable, W / 2, H / 2 + W * 0.03);
+        ctx.restore();
+
+        // 3. Highlight the target bounding box in purple dashed border
+        const bx = targetBox.x * scale;
+        const by = targetBox.y * scale;
+        const bw = targetBox.w * scale;
+        const bh = targetBox.h * scale;
+
+        ctx.save();
+        ctx.fillStyle = 'rgba(99, 102, 241, 0.04)';
+        ctx.fillRect(bx, by, bw, bh);
+        ctx.strokeStyle = '#6366F1';
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([8, 6]);
+        ctx.strokeRect(bx, by, bw, bh);
+        ctx.restore();
+
+        // 4. If drawing a jamo in a syllable, also faintly render the OTHER already-drawn jamo of the guide syllable
+        if (item.role === 'cho' || item.role === 'jung' || item.role === 'jong') {
+          const dec = decomposeHangul(item.guideSyllable);
+          if (dec) {
+            const lBoxes = LAYOUT_BOXES[dec.layout];
+            ['cho', 'jung', 'jong'].forEach(otherRole => {
+              if (otherRole === item.role) return;
+              if (otherRole === 'jong' && !dec.hasJong) return;
+              const otherChar = dec[otherRole];
+              const otherStrokes = getJamoStrokes(otherRole, dec.layout, otherChar);
+              const otherBox = lBoxes[otherRole];
+              if (otherStrokes && otherBox) {
+                drawNormalizedStrokesOnCtx(ctx, otherStrokes, otherBox, scale, '#CBD5E1', state.strokeWidth * scale);
+              }
+            });
+          }
+        }
+
+        // 5. Render user's active strokes in vibrant indigo-purple (matching Screenshot 1 bottom)
+        const stored = getStoredStrokes();
+        drawNormalizedStrokesOnCtx(ctx, stored, targetBox, scale, '#4338CA', state.strokeWidth * scale);
+
+        if (currentStroke.length > 0) {
+          drawNormalizedStrokesOnCtx(ctx, [currentStroke], targetBox, scale, '#4F46E5', state.strokeWidth * scale);
+        }
+      }
+
+      function getPointerNormalized(e) {
+        const rect = canvas.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        const x1000 = ((clientX - rect.left) / rect.width) * 1000;
+        const y1000 = ((clientY - rect.top) / rect.height) * 1000;
+
+        // Normalize relative to targetBox (clamped generously so slightly outside strokes still work)
+        const nx = Math.max(-0.15, Math.min(1.15, (x1000 - targetBox.x) / targetBox.w));
+        const ny = Math.max(-0.15, Math.min(1.15, (y1000 - targetBox.y) / targetBox.h));
+        return { x: nx, y: ny };
+      }
+
+      function startDraw(e) {
+        e.preventDefault();
+        isDrawing = true;
+        currentStroke = [getPointerNormalized(e)];
+        renderCanvas();
+      }
+
+      function moveDraw(e) {
+        if (!isDrawing) return;
+        e.preventDefault();
+        const pt = getPointerNormalized(e);
+        const last = currentStroke[currentStroke.length - 1];
+        const dist = Math.hypot(pt.x - last.x, pt.y - last.y);
+        if (dist > 0.012) {
+          currentStroke.push(pt);
+          renderCanvas();
+        }
+      }
+
+      function endDraw(e) {
+        if (!isDrawing) return;
+        e.preventDefault();
+        isDrawing = false;
+        if (currentStroke.length === 1) {
+          // Dot tap
+          currentStroke.push({ x: currentStroke[0].x + 0.01, y: currentStroke[0].y + 0.01 });
+        }
+        if (currentStroke.length > 1) {
+          getStoredStrokes().push(currentStroke);
+          currentStroke = [];
+          renderCanvas();
+          if (onUpdate) onUpdate();
+          triggerAutoSaveIndicator();
+        }
+      }
+
+      canvas.addEventListener('mousedown', startDraw);
+      canvas.addEventListener('mousemove', moveDraw);
+      window.addEventListener('mouseup', endDraw);
+
+      canvas.addEventListener('touchstart', startDraw, { passive: false });
+      canvas.addEventListener('touchmove', moveDraw, { passive: false });
+      window.addEventListener('touchend', endDraw, { passive: false });
+
+      activeCanvasController = {
+        undo: () => {
+          const arr = getStoredStrokes();
+          if (arr.length > 0) {
+            arr.pop();
+            renderCanvas();
+            if (onUpdate) onUpdate();
+          }
+        },
+        clear: () => {
+          const arr = getStoredStrokes();
+          arr.length = 0;
+          renderCanvas();
+          if (onUpdate) onUpdate();
+        },
+        redraw: renderCanvas
+      };
+
+      renderCanvas();
+    }
+
+    function undoStroke() {
+      if (activeCanvasController) activeCanvasController.undo();
+    }
+
+    function clearCurrentCanvas() {
+      if (activeCanvasController) activeCanvasController.clear();
+    }
+
+    function drawNormalizedStrokesOnCtx(ctx, strokes, box, scale, color, lineWidth) {
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = Math.max(2, lineWidth);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      strokes.forEach(stroke => {
+        if (!stroke || stroke.length === 0) return;
+        ctx.beginPath();
+        stroke.forEach((pt, idx) => {
+          const px = (box.x + pt.x * box.w) * scale;
+          const py = (box.y + pt.y * box.h) * scale;
+          if (idx === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        ctx.stroke();
+      });
+      ctx.restore();
+    }
+
+    function renderMiniSyllablePreview(canvasId, char) {
+      const c = document.getElementById(canvasId);
+      if (!c) return;
+      const ctx = c.getContext('2d');
+      const W = c.width;
+      const H = c.height;
+      const scale = W / 1000;
+      ctx.clearRect(0, 0, W, H);
+
+      const strokes1000 = getCharacterStrokes1000(char);
+      if (strokes1000.length === 0) {
+        // Fallback faint text if not drawn yet
+        ctx.fillStyle = '#CBD5E1';
+        ctx.font = `bold ${Math.round(W * 0.6)}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(char, W / 2, H / 2);
+        return;
+      }
+
+      ctx.save();
+      ctx.strokeStyle = '#1E293B';
+      ctx.lineWidth = Math.max(2, state.strokeWidth * scale);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      strokes1000.forEach(stroke => {
+        if (stroke.length === 0) return;
+        ctx.beginPath();
+        stroke.forEach((pt, idx) => {
+          if (idx === 0) ctx.moveTo(pt.x * scale, pt.y * scale);
+          else ctx.lineTo(pt.x * scale, pt.y * scale);
+        });
+        ctx.stroke();
+      });
+      ctx.restore();
+    }
+
+    function renderSentenceOnCanvas(canvasId, text, fontSize) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+      const parentWidth = canvas.parentElement.clientWidth - 32;
+      const dpr = window.devicePixelRatio || 1;
+      const lineHeight = Math.round(fontSize * 1.45);
+      const charAdvance = Math.round(fontSize * 0.98);
+
+      // Compute line wrapping
+      const lines = [];
+      const rawLines = text.split('\n');
+      rawLines.forEach(raw => {
+        let curLine = '';
+        let curW = 0;
+        for (const ch of raw) {
+          const adv = ch === ' ' ? fontSize * 0.45 : charAdvance;
+          if (curW + adv > parentWidth && curLine.length > 0) {
+            lines.push(curLine);
+            curLine = ch;
+            curW = adv;
+          } else {
+            curLine += ch;
+            curW += adv;
+          }
+        }
+        lines.push(curLine);
+      });
+
+      const totalHeight = Math.max(220, lines.length * lineHeight + 24);
+      canvas.width = parentWidth * dpr;
+      canvas.height = totalHeight * dpr;
+      canvas.style.height = `${totalHeight}px`;
+
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, parentWidth, totalHeight);
+
+      // Draw notebook lines
+      ctx.strokeStyle = '#F1F5F9';
+      ctx.lineWidth = 1;
+      for (let i = 1; i <= lines.length; i++) {
+        const y = i * lineHeight + 4;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(parentWidth, y);
+        ctx.stroke();
+      }
+
+      const scale = fontSize / 1000;
+      lines.forEach((line, lineIdx) => {
+        let cursorX = 6;
+        const cursorY = lineIdx * lineHeight + 8;
+
+        for (const ch of line) {
+          if (ch === ' ') {
+            cursorX += fontSize * 0.45;
+            continue;
+          }
+          const strokes = getCharacterStrokes1000(ch);
+          if (strokes.length > 0) {
+            ctx.save();
+            ctx.strokeStyle = '#1E293B';
+            ctx.lineWidth = Math.max(1.3, state.strokeWidth * scale);
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            strokes.forEach(st => {
+              ctx.beginPath();
+              st.forEach((pt, idx) => {
+                const px = cursorX + pt.x * scale;
+                const py = cursorY + pt.y * scale;
+                if (idx === 0) ctx.moveTo(px, py);
+                else ctx.lineTo(px, py);
+              });
+              ctx.stroke();
+            });
+            ctx.restore();
+          } else {
+            // Faint placeholder if character hasn't been drawn yet
+            ctx.save();
+            ctx.fillStyle = '#CBD5E1';
+            ctx.font = `${Math.round(fontSize * 0.75)}px sans-serif`;
+            ctx.fillText(ch, cursorX + fontSize * 0.1, cursorY + fontSize * 0.78);
+            ctx.restore();
+          }
+          cursorX += charAdvance;
+        }
+      });
+    }
+
+    /********************************************************************
+     * 6. REAL TTF & OTF FONT FILE GENERATOR (opentype.js)
+     * ------------------------------------------------------------------
+     * Converts every stroke into a clean, closed, non-degenerate polygon
+     * outline in OpenType coordinates (ascender 800, descender -200)
+     * and triggers 2 distinct downloads:
+     *   1) .ttf (TrueType / Windows / Canva / Word / Classroom)
+     *   2) .otf (OpenType / Mac / Design / Print)
+     ********************************************************************/
+    function strokeToOpenTypePath(opentypePath, strokePts, thickness) {
+      if (!strokePts || strokePts.length === 0) return;
+      const r = thickness / 2;
+
+      // Simplify points slightly to keep file size fast and crisp
+      const pts = [strokePts[0]];
+      for (let i = 1; i < strokePts.length; i++) {
+        const prev = pts[pts.length - 1];
+        const cur = strokePts[i];
+        if (Math.hypot(cur.x - prev.x, cur.y - prev.y) >= 14 || i === strokePts.length - 1) {
+          pts.push(cur);
+        }
+      }
+
+      // Convert Y from 0..1000 canvas top-down to OpenType 800..-200 bottom-up
+      const toFontY = (y) => Math.round(850 - y);
+      const toFontX = (x) => Math.round(x);
+
+      if (pts.length === 1) {
+        const cx = toFontX(pts[0].x);
+        const cy = toFontY(pts[0].y);
+        opentypePath.moveTo(cx - r, cy);
+        opentypePath.lineTo(cx, cy + r);
+        opentypePath.lineTo(cx + r, cy);
+        opentypePath.lineTo(cx, cy - r);
+        opentypePath.close();
+        return;
+      }
+
+      // Compute offset envelope (left side & right side of the stroke)
+      const leftPts = [];
+      const rightPts = [];
+
+      for (let i = 0; i < pts.length; i++) {
+        let dx = 0, dy = 0;
+        if (i < pts.length - 1) {
+          dx += pts[i + 1].x - pts[i].x;
+          dy += pts[i + 1].y - pts[i].y;
+        }
+        if (i > 0) {
+          dx += pts[i].x - pts[i - 1].x;
+          dy += pts[i].y - pts[i - 1].y;
+        }
+        const len = Math.hypot(dx, dy) || 1;
+        // Normal vector in canvas space
+        const nx = (-dy / len) * r;
+        const ny = (dx / len) * r;
+
+        leftPts.push({ x: toFontX(pts[i].x + nx), y: toFontY(pts[i].y + ny) });
+        rightPts.push({ x: toFontX(pts[i].x - nx), y: toFontY(pts[i].y - ny) });
+      }
+
+      // Build closed contour around the stroke
+      opentypePath.moveTo(leftPts[0].x, leftPts[0].y);
+      for (let i = 1; i < leftPts.length; i++) {
+        opentypePath.lineTo(leftPts[i].x, leftPts[i].y);
+      }
+      for (let i = rightPts.length - 1; i >= 0; i--) {
+        opentypePath.lineTo(rightPts[i].x, rightPts[i].y);
+      }
+      opentypePath.close();
+    }
+
+    // Store latest generated file in memory so the Universal Download Modal can save/share it via multiple APIs
+    let lastGeneratedFile = {
+      blob: null,
+      blobUrl: null,
+      dataUrl: null,
+      filename: '',
+      mimeType: ''
+    };
+
+    function blobToDataURL(blob) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(reader.result);
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    // Helper: Cross-browser & Preview-iframe-safe file download trigger
+    // CRITICAL: Must execute `a.click()` SYNCHRONOUSLY inside the user's click event before any `await`!
+    function triggerReliableDownload(blob, filename, labelText) {
+      if (lastGeneratedFile.blobUrl) {
+        try { URL.revokeObjectURL(lastGeneratedFile.blobUrl); } catch (e) {}
+      }
+      const blobUrl = URL.createObjectURL(blob);
+
+      lastGeneratedFile = {
+        blob,
+        blobUrl,
+        dataUrl: null,
+        filename,
+        mimeType: blob.type || 'application/octet-stream'
+      };
+
+      // 1. IMMEDIATELY trigger synchronous download while User Activation (Transient Gesture) is 100% active!
+      try {
+        const a = document.createElement('a');
+        a.style.display = 'none';
+        a.href = blobUrl;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => {
+          if (a.parentNode) document.body.removeChild(a);
+        }, 1500);
+      } catch (e) {
+        console.warn('Synchronous anchor click error:', e);
+      }
+
+      // 2. Update top test status banner immediately
+      const quickStatus = document.getElementById('quickTestStatus');
+      if (quickStatus) {
+        quickStatus.innerHTML = `<span class="text-emerald-700 font-black">✅ ${escapeHtml(filename)} (${Math.round(blob.size / 1024)}KB) 다운로드 완료!</span>`;
+      }
+    }
+
+    function closeDownloadCenterModal() {
+      const modal = document.getElementById('downloadCenterModal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    }
+
+    function openDownloadCenterModalAgain() {
+      if (!lastGeneratedFile.blobUrl) return;
+      const modal = document.getElementById('downloadCenterModal');
+      if (modal) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+    }
+
+    // Method 2: Use File System Access API (showSaveFilePicker) OR Web Share API (iPad/Mobile/Tablet)
+    async function saveViaPickerOrShare() {
+      const { blob, filename } = lastGeneratedFile;
+      if (!blob) return;
+
+      // Try native OS Save File Picker (Chrome / Edge / Desktop)
+      if (window.showSaveFilePicker) {
+        try {
+          const ext = '.' + (filename.split('.').pop() || 'ttf');
+          const handle = await window.showSaveFilePicker({
+            suggestedName: filename,
+            types: [{
+              description: 'Font / Project File',
+              accept: { [blob.type || 'application/octet-stream']: [ext] }
+            }]
+          });
+          const writable = await handle.createWritable();
+          await writable.write(blob);
+          await writable.close();
+          showToast(`${filename} 파일이 원하는 폴더에 저장되었습니다!`);
+          closeDownloadCenterModal();
+          return;
+        } catch (err) {
+          if (err.name === 'AbortError') return;
+          // If blocked by cross-origin iframe, fall through to Web Share or New Tab
+        }
+      }
+
+      // Try Web Share API (iPad / Android / macOS Safari)
+      if (navigator.canShare && window.File) {
+        try {
+          const fileObj = new File([blob], filename, { type: blob.type || 'application/octet-stream' });
+          if (navigator.canShare({ files: [fileObj] })) {
+            await navigator.share({
+              title: filename,
+              text: '내가 만든 손글씨 폰트 파일이에요!',
+              files: [fileObj]
+            });
+            showToast('공유 창에서 [파일에 저장] 또는 [클래스룸]을 선택하세요!');
+            return;
+          }
+        } catch (err) {
+          if (err.name === 'AbortError') return;
+        }
+      }
+
+      // Fallback to Method 3 automatically
+      openStandaloneDownloadPage();
+    }
+
+    // Method 3: Open a clean top-level tab with an embedded self-downloading link
+    function openStandaloneDownloadPage() {
+      const { dataUrl, filename } = lastGeneratedFile;
+      if (!dataUrl) return;
+
+      const win = window.open('', '_blank');
+      if (!win) {
+        showToast('팝업 차단을 해제하거나 1번 버튼을 길게 눌러 [링크 저장]을 선택해주세요!');
+        return;
+      }
+      win.document.write(`
+        <!DOCTYPE html>
+        <html lang="ko">
+        <head>
+          <meta charset="UTF-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1.0">
+          <title>${escapeHtml(filename)} 다운로드</title>
+          <style>
+            body { font-family: -apple-system, BlinkMacSystemFont, "Noto Sans KR", sans-serif; background: #FFFDF9; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 20px; }
+            .card { background: white; border-radius: 24px; padding: 36px; max-width: 440px; width: 100%; text-align: center; box-shadow: 0 20px 40px rgba(0,0,0,0.08); border: 2px solid #E0E7FF; }
+            h1 { font-size: 22px; color: #1E293B; margin-bottom: 10px; }
+            p { font-size: 14px; color: #64748B; line-height: 1.6; margin-bottom: 24px; }
+            .btn { display: inline-block; background: #4F46E5; color: white; text-decoration: none; font-weight: 800; padding: 16px 28px; border-radius: 16px; font-size: 16px; box-shadow: 0 8px 20px rgba(79,70,229,0.3); }
+            .btn:hover { background: #4338CA; }
+          </style>
+        </head>
+        <body>
+          <div class="card">
+            <h1>🎉 ${escapeHtml(filename)} 준비 완료!</h1>
+            <p>자동으로 다운로드가 시작됩니다.<br>만약 시작되지 않으면 아래 파란색 버튼을 눌러 저장하세요!</p>
+            <a id="dl" class="btn" href="${dataUrl}" download="${escapeHtml(filename)}">📥 ${escapeHtml(filename)} 다운로드</a>
+          </div>
+          <script>
+            setTimeout(() => { document.getElementById('dl').click(); }, 300);
+          <\/script>
+        </body>
+        </html>
+      `);
+      win.document.close();
+    }
+
+    // Save the preview sentence canvas as a high-res PNG image right from Step 11
+    function downloadPreviewSentenceImage() {
+      const canvas = document.getElementById('sentenceCanvas');
+      if (!canvas) {
+        showToast('먼저 ⑪ 미리보기 화면을 열어주세요!');
+        return;
+      }
+      // Create a white-background composite canvas so PNG isn't transparent
+      const out = document.createElement('canvas');
+      out.width = canvas.width;
+      out.height = canvas.height;
+      const octx = out.getContext('2d');
+      octx.fillStyle = '#FFFDF9';
+      octx.fillRect(0, 0, out.width, out.height);
+      octx.drawImage(canvas, 0, 0);
+
+      out.toBlob((blob) => {
+        if (!blob) return;
+        const filename = `${state.fontKorName || '나의손글씨'}_문장미리보기.png`;
+        triggerReliableDownload(blob, filename, filename);
+        showToast('내가 쓴 문장 이미지(.png)가 준비되었어요!');
+      }, 'image/png');
+    }
+
+    // Collect the set of Hangul syllables to compile into the font file
+    function getSyllableSetToCompile(scope) {
+      const charSet = new Set();
+
+      // 1. All characters from user's preview text, student name, font name, and custom syllables
+      const userStrings = (
+        state.previewText +
+        state.studentName +
+        state.fontKorName +
+        "가나다라마바사아자차카타파하각난달맛밥산안잔찬칸탄판한고노도로모보소오조초코토포호곡논돌몸봅손온존촌콘톤폰혼과놔돠봐솨와좌촤콰톼파화곽놕돡뽝솽왘좍쵹콱퇔퐉확선생님사랑해요친구들행복해고마워축하해우리반최고" +
+        Object.keys(state.customSyllables).join('')
+      );
+      for (const ch of userStrings) {
+        if (ch.charCodeAt(0) >= 0xAC00 && ch.charCodeAt(0) <= 0xD7A3) {
+          charSet.add(ch);
+        }
+      }
+
+      if (scope === 'quick') {
+        const quickVowels = ['ㅏ','ㅐ','ㅓ','ㅔ','ㅕ','ㅗ','ㅘ','ㅛ','ㅜ','ㅝ','ㅠ','ㅡ','ㅣ'];
+        const quickJong = ['', 'ㄱ', 'ㄴ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅅ', 'ㅆ', 'ㅇ'];
+        for (const c of CHOSEONG) {
+          for (const v of quickVowels) {
+            for (const j of quickJong) {
+              charSet.add(composeHangul(c, v, j));
+            }
+          }
+        }
+        return Array.from(charSet);
+      }
+
+      // 2. Common Korean syllables used in elementary school & daily writing
+      const frequentJong = scope === 'extended'
+        ? JONGSEONG
+        : ['', 'ㄱ', 'ㄴ', 'ㄷ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅅ', 'ㅆ', 'ㅇ', 'ㅈ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ', 'ㄲ', 'ㄺ', 'ㄻ', 'ㅄ', 'ㄶ'];
+
+      const frequentVowels = scope === 'extended'
+        ? JUNGSEONG
+        : ['ㅏ','ㅐ','ㅑ','ㅓ','ㅔ','ㅕ','ㅖ','ㅗ','ㅘ','ㅙ','ㅚ','ㅛ','ㅜ','ㅝ','ㅞ','ㅟ','ㅠ','ㅡ','ㅢ','ㅣ'];
+
+      for (const c of CHOSEONG) {
+        for (const v of frequentVowels) {
+          for (const j of frequentJong) {
+            charSet.add(composeHangul(c, v, j));
+          }
+        }
+      }
+      return Array.from(charSet);
+    }
+
+    // Synchronous Font Generation so browser User Gesture NEVER expires inside Canvas Preview!
+    function generateAndDownloadFont(formatExt, forceQuickMode = false) {
+      try {
+        if (typeof opentype === 'undefined') {
+          showToast('폰트 생성 라이브러리를 불러오는 중입니다. 잠시 후 다시 눌러주세요!');
+          return;
+        }
+
+        // Auto-complete any remaining missing characters using student's existing strokes + fallback sample
+        executeSmartAutoFill('smart_clone', true);
+
+        const statusBox = document.getElementById('fontGenStatus');
+        const statusText = document.getElementById('fontGenStatusText');
+        const statusPct = document.getElementById('fontGenPercent');
+        const statusBar = document.getElementById('fontGenBar');
+        const scopeSelect = document.getElementById('glyphScopeSelect');
+        const scope = forceQuickMode ? 'quick' : (scopeSelect ? scopeSelect.value : 'quick');
+
+        if (statusBox) statusBox.classList.remove('hidden');
+
+        const notdefPath = new opentype.Path();
+        notdefPath.moveTo(100, 100);
+        notdefPath.lineTo(500, 100);
+        notdefPath.lineTo(500, 700);
+        notdefPath.lineTo(100, 700);
+        notdefPath.close();
+
+        const notdefGlyph = new opentype.Glyph({
+          name: '.notdef',
+          unicode: 0,
+          advanceWidth: 650,
+          path: notdefPath
+        });
+
+        const spaceGlyph = new opentype.Glyph({
+          name: 'space',
+          unicode: 32,
+          advanceWidth: 450,
+          path: new opentype.Path()
+        });
+
+        const glyphs = [notdefGlyph, spaceGlyph];
+
+        // 1. Add ASCII (Digits, Punctuation, Upper, Lower) & Single Jamo
+        const singleChars = [
+          ...DIGITS_PUNCT,
+          ...ENG_UPPER,
+          ...ENG_LOWER,
+          ...CHOSEONG,
+          ...JUNGSEONG
+        ];
+        const seenUnicodes = new Set([0, 32]);
+
+        for (const ch of singleChars) {
+          const code = ch.charCodeAt(0);
+          if (seenUnicodes.has(code)) continue;
+          seenUnicodes.add(code);
+
+          const strokes = getCharacterStrokes1000(ch);
+          if (strokes.length === 0) continue;
+
+          const path = new opentype.Path();
+          strokes.forEach(st => strokeToOpenTypePath(path, st, state.strokeWidth));
+          const isAscii = code < 128;
+          glyphs.push(new opentype.Glyph({
+            name: `uni${code.toString(16).toUpperCase().padStart(4, '0')}`,
+            unicode: code,
+            advanceWidth: isAscii ? 680 : 940,
+            path
+          }));
+        }
+
+        // 2. Add Composed Hangul Syllables synchronously so user activation stays valid!
+        const syllables = getSyllableSetToCompile(scope);
+        for (let i = 0; i < syllables.length; i++) {
+          const syl = syllables[i];
+          const code = syl.charCodeAt(0);
+          if (seenUnicodes.has(code)) continue;
+          seenUnicodes.add(code);
+
+          const strokes = getCharacterStrokes1000(syl);
+          if (strokes.length === 0) continue;
+
+          const path = new opentype.Path();
+          strokes.forEach(st => strokeToOpenTypePath(path, st, state.strokeWidth));
+          glyphs.push(new opentype.Glyph({
+            name: `uni${code.toString(16).toUpperCase().padStart(4, '0')}`,
+            unicode: code,
+            advanceWidth: 960,
+            path
+          }));
+        }
+
+        const cleanKorName = (state.fontKorName || '나만의손글씨체').trim();
+        const cleanEngName = (state.fontEngName || 'MyHandwritingFont').replace(/[^a-zA-Z0-9]/g, '') || 'MyHandwritingFont';
+
+        const font = new opentype.Font({
+          familyName: cleanEngName,
+          styleName: 'Regular',
+          unitsPerEm: 1000,
+          ascender: 850,
+          descender: -150,
+          glyphs
+        });
+
+        if (font.names) {
+          font.names.fontFamily = { en: cleanKorName, ko: cleanKorName };
+          font.names.fullName = { en: `${cleanKorName} Regular`, ko: `${cleanKorName} Regular` };
+          font.names.preferredFamily = { en: cleanKorName, ko: cleanKorName };
+          font.names.postScriptName = { en: `${cleanEngName}-Regular` };
+        }
+
+        const arrayBuffer = font.toArrayBuffer();
+        const mimeType = formatExt === 'ttf' ? 'font/ttf' : 'font/otf';
+        const blob = new Blob([arrayBuffer], { type: mimeType });
+        const filename = `${cleanKorName}.${formatExt}`;
+
+        // Trigger download synchronously!
+        triggerReliableDownload(blob, filename, filename);
+
+        if (statusPct) statusPct.textContent = '100%';
+        if (statusBar) statusBar.style.width = '100%';
+        if (statusText) statusText.textContent = `✅ ${filename} (${Math.round(blob.size / 1024)}KB) 생성 완료!`;
+        showToast(`${filename} 파일이 생성되었습니다!`);
+      } catch (err) {
+        console.error('Font generation error:', err);
+        const statusText = document.getElementById('fontGenStatusText');
+        if (statusText) {
+          statusText.textContent = `오류가 발생했어요: ${err.message || '다시 시도해 주세요.'}`;
+        }
+        showToast('폰트 생성 중 오류가 발생했습니다.');
+      }
+    }
+
+    /********************************************************************
+     * 7. SAMPLE AUTO-FILL (CUTE ELEMENTARY HANDWRITING GENERATOR)
+     * ------------------------------------------------------------------
+     * Allows teachers and students to test the entire app or fill remaining
+     * blank characters with cute vector handwriting strokes in 1 click!
+     ********************************************************************/
+    const SAMPLE_JAMO_VECTORS = {
+      'ㄱ': [[[0.15,0.2],[0.85,0.2],[0.78,0.85]]],
+      'ㄲ': [[[0.1,0.2],[0.45,0.2],[0.4,0.85]], [[0.52,0.2],[0.9,0.2],[0.85,0.85]]],
+      'ㄴ': [[[0.2,0.18],[0.18,0.82],[0.88,0.8]]],
+      'ㄷ': [[[0.18,0.2],[0.85,0.2]], [[0.2,0.2],[0.18,0.82],[0.88,0.82]]],
+      'ㄸ': [[[0.1,0.2],[0.45,0.2]], [[0.12,0.2],[0.1,0.82],[0.46,0.82]], [[0.54,0.2],[0.9,0.2]], [[0.55,0.2],[0.54,0.82],[0.92,0.82]]],
+      'ㄹ': [[[0.15,0.18],[0.85,0.18],[0.82,0.48],[0.18,0.48],[0.16,0.84],[0.88,0.82]]],
+      'ㅁ': [[[0.18,0.2],[0.18,0.82]], [[0.18,0.2],[0.82,0.2],[0.8,0.82]], [[0.18,0.82],[0.82,0.82]]],
+      'ㅂ': [[[0.2,0.15],[0.2,0.85]], [[0.8,0.15],[0.8,0.85]], [[0.2,0.48],[0.8,0.48]], [[0.2,0.83],[0.8,0.83]]],
+      'ㅃ': [[[0.1,0.15],[0.1,0.85]], [[0.44,0.15],[0.44,0.85]], [[0.1,0.48],[0.44,0.48]], [[0.1,0.83],[0.44,0.83]], [[0.56,0.15],[0.56,0.85]], [[0.9,0.15],[0.9,0.85]], [[0.56,0.48],[0.9,0.48]], [[0.56,0.83],[0.9,0.83]]],
+      'ㅅ': [[[0.5,0.18],[0.15,0.85]], [[0.45,0.42],[0.86,0.85]]],
+      'ㅆ': [[[0.3,0.18],[0.08,0.85]], [[0.28,0.45],[0.48,0.85]], [[0.72,0.18],[0.52,0.85]], [[0.7,0.45],[0.92,0.85]]],
+      'ㅇ': [[[0.5,0.18],[0.25,0.26],[0.16,0.5],[0.25,0.76],[0.5,0.84],[0.76,0.76],[0.84,0.5],[0.75,0.26],[0.5,0.18]]],
+      'ㅈ': [[[0.15,0.2],[0.85,0.2]], [[0.52,0.22],[0.15,0.85]], [[0.48,0.48],[0.86,0.85]]],
+      'ㅉ': [[[0.1,0.2],[0.46,0.2]], [[0.3,0.22],[0.08,0.85]], [[0.28,0.5],[0.46,0.85]], [[0.54,0.2],[0.9,0.2]], [[0.72,0.22],[0.52,0.85]], [[0.7,0.5],[0.92,0.85]]],
+      'ㅊ': [[[0.35,0.1],[0.65,0.14]], [[0.15,0.3],[0.85,0.3]], [[0.52,0.32],[0.15,0.88]], [[0.48,0.55],[0.86,0.88]]],
+      'ㅋ': [[[0.15,0.2],[0.85,0.2],[0.78,0.85]], [[0.18,0.5],[0.8,0.5]]],
+      'ㅌ': [[[0.18,0.2],[0.85,0.2]], [[0.18,0.5],[0.8,0.5]], [[0.18,0.2],[0.18,0.82],[0.88,0.82]]],
+      'ㅍ': [[[0.15,0.2],[0.85,0.2]], [[0.34,0.2],[0.34,0.82]], [[0.66,0.2],[0.66,0.82]], [[0.12,0.82],[0.88,0.82]]],
+      'ㅎ': [[[0.35,0.08],[0.65,0.1]], [[0.12,0.25],[0.88,0.25]], [[0.5,0.38],[0.26,0.46],[0.2,0.64],[0.28,0.82],[0.5,0.88],[0.74,0.82],[0.8,0.64],[0.72,0.46],[0.5,0.38]]],
+      // Compound Jongseong
+      'ㄳ': [[[0.1,0.2],[0.44,0.2],[0.4,0.85]], [[0.72,0.2],[0.52,0.85]], [[0.7,0.48],[0.92,0.85]]],
+      'ㄵ': [[[0.1,0.2],[0.1,0.82],[0.45,0.82]], [[0.54,0.2],[0.9,0.2]], [[0.72,0.22],[0.52,0.85]], [[0.7,0.5],[0.92,0.85]]],
+      'ㄶ': [[[0.1,0.2],[0.1,0.82],[0.44,0.82]], [[0.62,0.1],[0.82,0.12]], [[0.52,0.26],[0.92,0.26]], [[0.72,0.42],[0.56,0.62],[0.72,0.85],[0.88,0.62],[0.72,0.42]]],
+      'ㄺ': [[[0.08,0.18],[0.44,0.18],[0.44,0.48],[0.1,0.48],[0.1,0.82],[0.46,0.82]], [[0.56,0.2],[0.9,0.2],[0.86,0.85]]],
+      'ㄻ': [[[0.08,0.18],[0.44,0.18],[0.44,0.48],[0.1,0.48],[0.1,0.82],[0.46,0.82]], [[0.56,0.22],[0.56,0.82],[0.9,0.82],[0.9,0.22],[0.56,0.22]]],
+      'ㄼ': [[[0.08,0.18],[0.44,0.18],[0.44,0.48],[0.1,0.48],[0.1,0.82],[0.46,0.82]], [[0.56,0.18],[0.56,0.82]], [[0.9,0.18],[0.9,0.82]], [[0.56,0.5],[0.9,0.5]], [[0.56,0.82],[0.9,0.82]]],
+      'ㄽ': [[[0.08,0.18],[0.44,0.18],[0.44,0.48],[0.1,0.48],[0.1,0.82],[0.46,0.82]], [[0.72,0.2],[0.54,0.85]], [[0.7,0.5],[0.92,0.85]]],
+      'ㄾ': [[[0.08,0.18],[0.44,0.18],[0.44,0.48],[0.1,0.48],[0.1,0.82],[0.46,0.82]], [[0.56,0.2],[0.9,0.2]], [[0.56,0.5],[0.88,0.5]], [[0.56,0.2],[0.56,0.82],[0.92,0.82]]],
+      'ㄿ': [[[0.08,0.18],[0.44,0.18],[0.44,0.48],[0.1,0.48],[0.1,0.82],[0.46,0.82]], [[0.54,0.2],[0.92,0.2]], [[0.64,0.2],[0.64,0.82]], [[0.82,0.2],[0.82,0.82]], [[0.54,0.82],[0.92,0.82]]],
+      'ㅀ': [[[0.08,0.18],[0.44,0.18],[0.44,0.48],[0.1,0.48],[0.1,0.82],[0.46,0.82]], [[0.62,0.1],[0.82,0.12]], [[0.52,0.26],[0.92,0.26]], [[0.72,0.42],[0.56,0.62],[0.72,0.85],[0.88,0.62],[0.72,0.42]]],
+      'ㅄ': [[[0.08,0.18],[0.08,0.82]], [[0.42,0.18],[0.42,0.82]], [[0.08,0.5],[0.42,0.5]], [[0.08,0.82],[0.42,0.82]], [[0.72,0.2],[0.52,0.85]], [[0.7,0.5],[0.92,0.85]]],
+      // Vowels
+      'ㅏ': [[[0.35,0.1],[0.35,0.9]], [[0.35,0.48],[0.82,0.48]]],
+      'ㅐ': [[[0.25,0.1],[0.25,0.9]], [[0.25,0.48],[0.68,0.48]], [[0.68,0.1],[0.68,0.9]]],
+      'ㅑ': [[[0.32,0.1],[0.32,0.9]], [[0.32,0.36],[0.82,0.36]], [[0.32,0.62],[0.82,0.62]]],
+      'ㅒ': [[[0.22,0.1],[0.22,0.9]], [[0.22,0.36],[0.68,0.36]], [[0.22,0.62],[0.68,0.62]], [[0.68,0.1],[0.68,0.9]]],
+      'ㅓ': [[[0.68,0.1],[0.68,0.9]], [[0.18,0.48],[0.68,0.48]]],
+      'ㅔ': [[[0.45,0.1],[0.45,0.9]], [[0.12,0.48],[0.45,0.48]], [[0.78,0.1],[0.78,0.9]]],
+      'ㅕ': [[[0.68,0.1],[0.68,0.9]], [[0.18,0.36],[0.68,0.36]], [[0.18,0.62],[0.68,0.62]]],
+      'ㅖ': [[[0.45,0.1],[0.45,0.9]], [[0.12,0.36],[0.45,0.36]], [[0.12,0.62],[0.45,0.62]], [[0.78,0.1],[0.78,0.9]]],
+      'ㅗ': [[[0.5,0.18],[0.5,0.68]], [[0.12,0.68],[0.88,0.68]]],
+      'ㅘ': [[[0.32,0.48],[0.32,0.75]], [[0.08,0.75],[0.56,0.75]], [[0.7,0.1],[0.7,0.92]], [[0.7,0.5],[0.94,0.5]]],
+      'ㅙ': [[[0.28,0.48],[0.28,0.75]], [[0.06,0.75],[0.5,0.75]], [[0.62,0.1],[0.62,0.92]], [[0.62,0.5],[0.88,0.5]], [[0.88,0.1],[0.88,0.92]]],
+      'ㅚ': [[[0.34,0.46],[0.34,0.76]], [[0.08,0.76],[0.6,0.76]], [[0.78,0.1],[0.78,0.92]]],
+      'ㅛ': [[[0.36,0.18],[0.36,0.68]], [[0.64,0.18],[0.64,0.68]], [[0.12,0.68],[0.88,0.68]]],
+      'ㅜ': [[[0.12,0.28],[0.88,0.28]], [[0.5,0.28],[0.5,0.85]]],
+      'ㅝ': [[[0.08,0.62],[0.55,0.62]], [[0.32,0.62],[0.32,0.9]], [[0.76,0.1],[0.76,0.92]], [[0.48,0.44],[0.76,0.44]]],
+      'ㅞ': [[[0.06,0.62],[0.48,0.62]], [[0.28,0.62],[0.28,0.9]], [[0.64,0.1],[0.64,0.92]], [[0.42,0.44],[0.64,0.44]], [[0.88,0.1],[0.88,0.92]]],
+      'ㅟ': [[[0.08,0.62],[0.58,0.62]], [[0.34,0.62],[0.34,0.9]], [[0.78,0.1],[0.78,0.92]]],
+      'ㅠ': [[[0.12,0.28],[0.88,0.28]], [[0.36,0.28],[0.36,0.85]], [[0.64,0.28],[0.64,0.85]]],
+      'ㅡ': [[[0.12,0.5],[0.88,0.5]]],
+      'ㅢ': [[[0.08,0.72],[0.58,0.72]], [[0.78,0.1],[0.78,0.92]]],
+      'ㅣ': [[[0.5,0.1],[0.5,0.9]]]
+    };
+
+    // Complete A-Z, a-z, digits, and punctuation handwriting stroke dictionary
+    const SAMPLE_ASCII_VECTORS = {
+      '0': [[[0.5,0.15],[0.25,0.25],[0.2,0.5],[0.25,0.78],[0.5,0.85],[0.75,0.78],[0.8,0.5],[0.75,0.25],[0.5,0.15]]],
+      '1': [[[0.35,0.28],[0.5,0.15],[0.5,0.85]], [[0.3,0.85],[0.7,0.85]]],
+      '2': [[[0.25,0.3],[0.45,0.16],[0.72,0.25],[0.7,0.48],[0.22,0.85],[0.8,0.85]]],
+      '3': [[[0.25,0.22],[0.68,0.18],[0.72,0.46],[0.42,0.5],[0.75,0.56],[0.72,0.82],[0.25,0.84]]],
+      '4': [[[0.62,0.15],[0.2,0.64],[0.82,0.64]], [[0.62,0.15],[0.62,0.86]]],
+      '5': [[[0.75,0.18],[0.28,0.18],[0.25,0.48],[0.68,0.48],[0.74,0.75],[0.48,0.85],[0.22,0.8]]],
+      '6': [[[0.68,0.18],[0.3,0.45],[0.25,0.72],[0.5,0.85],[0.75,0.72],[0.7,0.5],[0.3,0.52]]],
+      '7': [[[0.2,0.18],[0.8,0.18],[0.42,0.85]]],
+      '8': [[[0.5,0.48],[0.28,0.34],[0.32,0.18],[0.68,0.18],[0.72,0.34],[0.5,0.48],[0.24,0.66],[0.3,0.84],[0.7,0.84],[0.76,0.66],[0.5,0.48]]],
+      '9': [[[0.72,0.45],[0.45,0.52],[0.25,0.36],[0.3,0.18],[0.7,0.18],[0.75,0.45],[0.45,0.85]]],
+      '!': [[[0.5,0.15],[0.5,0.65]], [[0.5,0.82],[0.51,0.84]]],
+      '?': [[[0.26,0.28],[0.48,0.16],[0.72,0.26],[0.68,0.46],[0.48,0.58],[0.48,0.68]], [[0.48,0.84],[0.49,0.85]]],
+      '.': [[[0.48,0.82],[0.52,0.84]]],
+      ',': [[[0.52,0.78],[0.44,0.92]]],
+      '~': [[[0.18,0.52],[0.38,0.38],[0.62,0.62],[0.82,0.48]]],
+      '-': [[[0.25,0.5],[0.75,0.5]]],
+      '(': [[[0.62,0.15],[0.38,0.5],[0.62,0.85]]],
+      ')': [[[0.38,0.15],[0.62,0.5],[0.38,0.85]]],
+      '\'': [[[0.5,0.18],[0.46,0.34]]],
+      '"': [[[0.38,0.18],[0.35,0.34]], [[0.62,0.18],[0.59,0.34]]],
+      '♡': [[[0.5,0.32],[0.32,0.18],[0.16,0.34],[0.22,0.56],[0.5,0.84],[0.78,0.56],[0.84,0.34],[0.68,0.18],[0.5,0.32]]],
+      '☆': [[[0.5,0.15],[0.28,0.82],[0.84,0.38],[0.16,0.38],[0.72,0.82],[0.5,0.15]]],
+      // Uppercase A-Z
+      'A': [[[0.5,0.16],[0.2,0.85]], [[0.5,0.16],[0.8,0.85]], [[0.3,0.58],[0.7,0.58]]],
+      'B': [[[0.25,0.16],[0.25,0.85]], [[0.25,0.16],[0.68,0.22],[0.68,0.44],[0.25,0.5],[0.72,0.56],[0.72,0.8],[0.25,0.85]]],
+      'C': [[[0.76,0.26],[0.48,0.16],[0.24,0.32],[0.22,0.68],[0.48,0.84],[0.76,0.74]]],
+      'D': [[[0.25,0.16],[0.25,0.85]], [[0.25,0.16],[0.68,0.24],[0.78,0.5],[0.68,0.76],[0.25,0.85]]],
+      'E': [[[0.75,0.18],[0.26,0.18],[0.26,0.84],[0.78,0.84]], [[0.26,0.5],[0.68,0.5]]],
+      'F': [[[0.75,0.18],[0.28,0.18],[0.28,0.85]], [[0.28,0.5],[0.68,0.5]]],
+      'G': [[[0.74,0.26],[0.48,0.16],[0.22,0.32],[0.22,0.7],[0.5,0.85],[0.76,0.74],[0.76,0.52],[0.52,0.52]]],
+      'H': [[[0.26,0.16],[0.26,0.85]], [[0.74,0.16],[0.74,0.85]], [[0.26,0.5],[0.74,0.5]]],
+      'I': [[[0.32,0.18],[0.68,0.18]], [[0.5,0.18],[0.5,0.84]], [[0.32,0.84],[0.68,0.84]]],
+      'J': [[[0.28,0.18],[0.72,0.18]], [[0.56,0.18],[0.56,0.72],[0.4,0.84],[0.22,0.74]]],
+      'K': [[[0.26,0.16],[0.26,0.85]], [[0.74,0.18],[0.28,0.52],[0.76,0.85]]],
+      'L': [[[0.28,0.16],[0.28,0.84],[0.76,0.84]]],
+      'M': [[[0.18,0.85],[0.22,0.18],[0.5,0.62],[0.78,0.18],[0.82,0.85]]],
+      'N': [[[0.24,0.85],[0.24,0.18],[0.76,0.85],[0.76,0.18]]],
+      'O': [[[0.5,0.16],[0.24,0.28],[0.2,0.52],[0.26,0.76],[0.5,0.85],[0.74,0.76],[0.8,0.52],[0.74,0.28],[0.5,0.16]]],
+      'P': [[[0.26,0.16],[0.26,0.85]], [[0.26,0.16],[0.68,0.2],[0.74,0.36],[0.66,0.52],[0.26,0.52]]],
+      'Q': [[[0.5,0.16],[0.24,0.28],[0.2,0.52],[0.26,0.76],[0.5,0.85],[0.74,0.76],[0.8,0.52],[0.74,0.28],[0.5,0.16]], [[0.56,0.64],[0.82,0.88]]],
+      'R': [[[0.26,0.16],[0.26,0.85]], [[0.26,0.16],[0.68,0.2],[0.72,0.36],[0.64,0.5],[0.26,0.5],[0.76,0.85]]],
+      'S': [[[0.72,0.24],[0.48,0.16],[0.26,0.26],[0.3,0.44],[0.7,0.56],[0.74,0.76],[0.48,0.85],[0.24,0.76]]],
+      'T': [[[0.2,0.18],[0.8,0.18]], [[0.5,0.18],[0.5,0.85]]],
+      'U': [[[0.24,0.18],[0.24,0.68],[0.36,0.84],[0.64,0.84],[0.76,0.68],[0.76,0.18]]],
+      'V': [[[0.22,0.18],[0.5,0.85],[0.78,0.18]]],
+      'W': [[[0.16,0.18],[0.32,0.85],[0.5,0.42],[0.68,0.85],[0.84,0.18]]],
+      'X': [[[0.22,0.18],[0.78,0.85]], [[0.78,0.18],[0.22,0.85]]],
+      'Y': [[[0.22,0.18],[0.5,0.52],[0.78,0.18]], [[0.5,0.52],[0.5,0.85]]],
+      'Z': [[[0.22,0.18],[0.78,0.18],[0.22,0.84],[0.78,0.84]]],
+      // Lowercase a-z
+      'a': [[[0.68,0.46],[0.44,0.38],[0.26,0.48],[0.26,0.74],[0.46,0.84],[0.68,0.72]], [[0.68,0.38],[0.68,0.85]]],
+      'b': [[[0.28,0.16],[0.28,0.84]], [[0.28,0.48],[0.52,0.4],[0.72,0.52],[0.72,0.74],[0.52,0.84],[0.28,0.78]]],
+      'c': [[[0.7,0.46],[0.48,0.38],[0.28,0.5],[0.28,0.74],[0.48,0.84],[0.72,0.76]]],
+      'd': [[[0.72,0.16],[0.72,0.84]], [[0.72,0.48],[0.48,0.4],[0.28,0.52],[0.28,0.74],[0.48,0.84],[0.72,0.78]]],
+      'e': [[[0.26,0.6],[0.72,0.6],[0.68,0.44],[0.48,0.38],[0.28,0.48],[0.28,0.74],[0.5,0.84],[0.72,0.76]]],
+      'f': [[[0.66,0.2],[0.48,0.18],[0.42,0.32],[0.42,0.85]], [[0.26,0.46],[0.62,0.46]]],
+      'g': [[[0.68,0.46],[0.46,0.38],[0.28,0.48],[0.28,0.7],[0.48,0.78],[0.68,0.68]], [[0.68,0.38],[0.68,0.84],[0.52,0.94],[0.3,0.9]]],
+      'h': [[[0.28,0.16],[0.28,0.85]], [[0.28,0.52],[0.48,0.4],[0.68,0.48],[0.68,0.85]]],
+      'i': [[[0.5,0.22],[0.5,0.25]], [[0.5,0.4],[0.5,0.85]]],
+      'j': [[[0.56,0.22],[0.56,0.25]], [[0.56,0.4],[0.56,0.84],[0.42,0.92],[0.28,0.88]]],
+      'k': [[[0.28,0.16],[0.28,0.85]], [[0.68,0.4],[0.3,0.62],[0.7,0.85]]],
+      'l': [[[0.48,0.16],[0.48,0.78],[0.58,0.85]]],
+      'm': [[[0.18,0.4],[0.18,0.85]], [[0.18,0.5],[0.34,0.4],[0.48,0.48],[0.48,0.85]], [[0.48,0.5],[0.64,0.4],[0.8,0.48],[0.8,0.85]]],
+      'n': [[[0.28,0.4],[0.28,0.85]], [[0.28,0.52],[0.48,0.4],[0.7,0.48],[0.7,0.85]]],
+      'o': [[[0.5,0.38],[0.3,0.46],[0.26,0.62],[0.32,0.78],[0.5,0.84],[0.68,0.78],[0.74,0.62],[0.68,0.46],[0.5,0.38]]],
+      'p': [[[0.28,0.4],[0.28,0.94]], [[0.28,0.48],[0.5,0.4],[0.72,0.5],[0.72,0.72],[0.5,0.82],[0.28,0.76]]],
+      'q': [[[0.72,0.4],[0.72,0.94]], [[0.72,0.48],[0.5,0.4],[0.28,0.5],[0.28,0.72],[0.5,0.82],[0.72,0.76]]],
+      'r': [[[0.34,0.4],[0.34,0.85]], [[0.34,0.54],[0.52,0.4],[0.7,0.44]]],
+      's': [[[0.68,0.44],[0.48,0.38],[0.3,0.46],[0.34,0.58],[0.66,0.66],[0.68,0.78],[0.46,0.84],[0.28,0.78]]],
+      't': [[[0.46,0.2],[0.46,0.78],[0.62,0.84]], [[0.28,0.42],[0.66,0.42]]],
+      'u': [[[0.28,0.4],[0.28,0.72],[0.44,0.84],[0.68,0.74]], [[0.68,0.4],[0.68,0.85]]],
+      'v': [[[0.26,0.4],[0.5,0.84],[0.74,0.4]]],
+      'w': [[[0.18,0.4],[0.34,0.84],[0.5,0.52],[0.66,0.84],[0.82,0.4]]],
+      'x': [[[0.28,0.4],[0.72,0.84]], [[0.72,0.4],[0.28,0.84]]],
+      'y': [[[0.26,0.4],[0.48,0.76]], [[0.72,0.4],[0.38,0.94]]],
+      'z': [[[0.28,0.4],[0.72,0.4],[0.28,0.84],[0.72,0.84]]]
+    };
+
+    // Transform helper: scale/shift strokes to derive double consonants or stylistic variations
+    function transformStrokes(strokes, scaleX = 1, scaleY = 1, offsetX = 0, offsetY = 0) {
+      return strokes.map(st =>
+        st.map(pt => ({
+          x: Math.max(0.02, Math.min(0.98, pt.x * scaleX + offsetX)),
+          y: Math.max(0.02, Math.min(0.98, pt.y * scaleY + offsetY))
+        }))
+      );
+    }
+
+    // Apply subtle organic curve or neat straightening depending on selected style
+    function applyStyleFlavor(rawStrokes, styleMode) {
+      const cloned = rawStrokes.map(st =>
+        st.map(p => (Array.isArray(p) ? { x: p[0], y: p[1] } : { x: p.x, y: p.y }))
+      );
+      if (styleMode === 'cute_round') {
+        // Slightly rounder, playful bounce
+        return transformStrokes(cloned, 0.94, 0.92, 0.03, 0.04);
+      }
+      if (styleMode === 'neat_note') {
+        // Upright, crisp proportions
+        return transformStrokes(cloned, 0.98, 0.98, 0.01, 0.01);
+      }
+      return cloned;
+    }
+
+    // Synthesize unwritten Jamo from what the student ALREADY drew!
+    function synthesizeFromStudentOwnGlyphs() {
+      let synthesized = 0;
+      const layouts = ['ga', 'gak', 'go', 'gok', 'gwa', 'gwak'];
+
+      // 1. Cross-layout propagation: if student drew a Choseong or Jungseong in one layout, copy to sibling layouts
+      CHOSEONG.forEach(c => {
+        let sourceStrokes = null;
+        for (const ly of layouts) {
+          const k = `cho_${ly}_${c}`;
+          if (state.glyphs[k] && state.glyphs[k].length > 0) {
+            sourceStrokes = state.glyphs[k];
+            break;
+          }
+        }
+        if (sourceStrokes) {
+          layouts.forEach(ly => {
+            const dstK = `cho_${ly}_${c}`;
+            if (!state.glyphs[dstK] || state.glyphs[dstK].length === 0) {
+              state.glyphs[dstK] = JSON.parse(JSON.stringify(sourceStrokes));
+              synthesized++;
+            }
+          });
+          // Also use student's Choseong for Jongseong if Jongseong wasn't drawn yet
+          if (JONG_LIST.includes(c)) {
+            const jongK = `jong_common_${c}`;
+            if (!state.glyphs[jongK] || state.glyphs[jongK].length === 0) {
+              state.glyphs[jongK] = JSON.parse(JSON.stringify(sourceStrokes));
+              synthesized++;
+            }
+          }
+        }
+      });
+
+      // 2. Derive Double Consonants (ㄲ, ㄸ, ㅃ, ㅆ, ㅉ) from single consonants (ㄱ, ㄷ, ㅂ, ㅅ, ㅈ) if student drew the single one!
+      const doublePairs = [
+        ['ㄱ', 'ㄲ'],
+        ['ㄷ', 'ㄸ'],
+        ['ㅂ', 'ㅃ'],
+        ['ㅅ', 'ㅆ'],
+        ['ㅈ', 'ㅉ']
+      ];
+      doublePairs.forEach(([singleC, doubleC]) => {
+        layouts.forEach(ly => {
+          const singleK = `cho_${ly}_${singleC}`;
+          const doubleK = `cho_${ly}_${doubleC}`;
+          if (state.glyphs[singleK]?.length > 0 && (!state.glyphs[doubleK] || state.glyphs[doubleK].length === 0)) {
+            const leftHalf = transformStrokes(state.glyphs[singleK], 0.46, 0.96, 0.02, 0.02);
+            const rightHalf = transformStrokes(state.glyphs[singleK], 0.46, 0.96, 0.50, 0.02);
+            state.glyphs[doubleK] = [...leftHalf, ...rightHalf];
+            synthesized++;
+          }
+        });
+      });
+
+      // 3. Copy Vowels between 'ga'<->'gak', 'go'<->'gok', 'gwa'<->'gwak'
+      const vowelPairs = [
+        { list: VOWEL_VERTICAL, a: 'ga', b: 'gak' },
+        { list: VOWEL_HORIZONTAL, a: 'go', b: 'gok' },
+        { list: VOWEL_MIXED, a: 'gwa', b: 'gwak' }
+      ];
+      vowelPairs.forEach(({ list, a, b }) => {
+        list.forEach(v => {
+          const ka = `jung_${a}_${v}`;
+          const kb = `jung_${b}_${v}`;
+          if (state.glyphs[ka]?.length > 0 && (!state.glyphs[kb] || state.glyphs[kb].length === 0)) {
+            state.glyphs[kb] = JSON.parse(JSON.stringify(state.glyphs[ka]));
+            synthesized++;
+          } else if (state.glyphs[kb]?.length > 0 && (!state.glyphs[ka] || state.glyphs[ka].length === 0)) {
+            state.glyphs[ka] = JSON.parse(JSON.stringify(state.glyphs[kb]));
+            synthesized++;
+          }
+        });
+      });
+
+      // 4. Derive compound Jongseong (ㄳ, ㄵ, ㄶ, ㄺ, ㄻ, ㄼ, ㄽ, ㄾ, ㄿ, ㅀ, ㅄ) from single Jongseong/Choseong
+      const compoundJongMap = {
+        'ㄳ': ['ㄱ', 'ㅅ'],
+        'ㄵ': ['ㄴ', 'ㅈ'],
+        'ㄶ': ['ㄴ', 'ㅎ'],
+        'ㄺ': ['ㄹ', 'ㄱ'],
+        'ㄻ': ['ㄹ', 'ㅁ'],
+        'ㄼ': ['ㄹ', 'ㅂ'],
+        'ㄽ': ['ㄹ', 'ㅅ'],
+        'ㄾ': ['ㄹ', 'ㅌ'],
+        'ㄿ': ['ㄹ', 'ㅍ'],
+        'ㅀ': ['ㄹ', 'ㅎ'],
+        'ㅄ': ['ㅂ', 'ㅅ']
+      };
+      Object.entries(compoundJongMap).forEach(([comp, [leftC, rightC]]) => {
+        const compKey = `jong_common_${comp}`;
+        if (!state.glyphs[compKey] || state.glyphs[compKey].length === 0) {
+          const leftSrc = state.glyphs[`jong_common_${leftC}`] || state.glyphs[`cho_ga_${leftC}`];
+          const rightSrc = state.glyphs[`jong_common_${rightC}`] || state.glyphs[`cho_ga_${rightC}`];
+          if (leftSrc?.length > 0 && rightSrc?.length > 0) {
+            const lStrokes = transformStrokes(leftSrc, 0.45, 0.95, 0.03, 0.02);
+            const rStrokes = transformStrokes(rightSrc, 0.45, 0.95, 0.52, 0.02);
+            state.glyphs[compKey] = [...lStrokes, ...rStrokes];
+            synthesized++;
+          }
+        }
+      });
+
+      return synthesized;
+    }
+
+    // Open Auto-Fill Modal and calculate how many blanks remain
+    function openAutoFillModal() {
+      let totalItems = 0;
+      let drawnItems = 0;
+      STEPS.forEach(st => {
+        const items = getItemsForStep(st);
+        totalItems += items.length;
+        drawnItems += items.filter(it => state.glyphs[it.key] && state.glyphs[it.key].length > 0).length;
+      });
+      const remaining = totalItems - drawnItems;
+
+      const summaryEl = document.getElementById('autoFillStatusSummary');
+      if (summaryEl) {
+        summaryEl.innerHTML = `
+          <div>
+            <span class="font-bold text-slate-700">내가 직접 쓴 조각:</span>
+            <span class="font-black text-emerald-600 ml-1">${drawnItems}개</span>
+          </div>
+          <div>
+            <span class="font-bold text-slate-700">남은 빈칸:</span>
+            <span class="font-black text-amber-600 ml-1">${remaining}개</span>
+          </div>
+        `;
+      }
+
+      const modal = document.getElementById('autoFillModal');
+      if (modal) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+      lucide.createIcons();
+    }
+
+    function closeAutoFillModal() {
+      const modal = document.getElementById('autoFillModal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    }
+
+    // Fill only the remaining blanks in a single specific step
+    function fillRemainingInCurrentStep(stepId) {
+      const step = STEPS.find(s => s.id === stepId);
+      if (!step) return;
+
+      // First try synthesizing from student's own strokes
+      synthesizeFromStudentOwnGlyphs();
+
+      const items = getItemsForStep(step);
+      let count = 0;
+      items.forEach(it => {
+        if (state.glyphs[it.key] && state.glyphs[it.key].length > 0) return;
+        const baseVec = SAMPLE_JAMO_VECTORS[it.char] || SAMPLE_ASCII_VECTORS[it.char];
+        if (baseVec) {
+          state.glyphs[it.key] = applyStyleFlavor(baseVec, 'cute_round');
+          count++;
+        }
+      });
+
+      renderStepNav();
+      renderCurrentStep();
+      showToast(`${step.title}의 남은 빈칸을 모두 손글씨로 채웠어요!`);
+    }
+
+    // Execute Smart Auto-Fill across the entire project
+    function executeSmartAutoFill(mode = 'smart_clone', silent = false) {
+      if (mode === 'overwrite_all') {
+        state.glyphs = {};
+      }
+
+      // Step A: If 'smart_clone', first propagate and synthesize from student's own drawn characters
+      let clonedCount = 0;
+      if (mode === 'smart_clone') {
+        clonedCount = synthesizeFromStudentOwnGlyphs();
+      }
+
+      // Step B: Fill any still-empty slots with the chosen handwriting vector style
+      let filledCount = 0;
+      const flavor = mode === 'neat_note' ? 'neat_note' : 'cute_round';
+
+      STEPS.forEach(step => {
+        const items = getItemsForStep(step);
+        items.forEach(it => {
+          if (state.glyphs[it.key] && state.glyphs[it.key].length > 0) return; // preserve student's work!
+          const rawVec = SAMPLE_JAMO_VECTORS[it.char] || SAMPLE_ASCII_VECTORS[it.char];
+          if (rawVec) {
+            state.glyphs[it.key] = applyStyleFlavor(rawVec, flavor);
+            filledCount++;
+          }
+        });
+      });
+
+      closeAutoFillModal();
+      renderStepNav();
+      if (!silent) {
+        renderCurrentStep();
+        if (clonedCount > 0) {
+          showToast(`내 글씨 응용 ${clonedCount}개 + 손글씨 ${filledCount}개로 빈칸을 모두 채웠어요!`);
+        } else if (filledCount > 0) {
+          showToast(`남은 빈칸 ${filledCount}개를 손글씨로 모두 채웠어요! ⑪ 미리보기를 확인해보세요.`);
+        } else {
+          showToast(`이미 모든 글자 칸이 다 채워져 있어요! 🎉`);
+        }
+      }
+    }
+
+    function fillSampleHandwriting(silent = false) {
+      executeSmartAutoFill('smart_clone', silent);
+    }
+
+    /********************************************************************
+     * 8. PROJECT EXPORT / IMPORT & UI HELPERS
+     ********************************************************************/
+    function exportProjectJSON() {
+      const dataStr = JSON.stringify(state, null, 2);
+      const blob = new Blob([dataStr], { type: 'application/json' });
+      const filename = `${state.fontKorName || '나의손글씨'}_작업파일.json`;
+      triggerReliableDownload(blob, filename, filename);
+      showToast('작업 파일(.json)이 저장되었어요! 다음에 이어서 할 수 있어요.');
+    }
+
+    function importProjectJSON(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const loaded = JSON.parse(e.target.result);
+          if (loaded && loaded.glyphs) {
+            state = { ...state, ...loaded };
+            renderStepNav();
+            renderCurrentStep();
+            showToast('작업 파일을 성공적으로 불러왔어요!');
+          }
+        } catch (err) {
+          showToast('파일 형식이 올바르지 않아요.');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function openResetModal() {
+      const m = document.getElementById('resetModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeResetModal() {
+      const m = document.getElementById('resetModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function confirmResetAll() {
+      state.glyphs = {};
+      state.customSyllables = {};
+      state.stepItemIndex = {};
+      state.currentStep = 1;
+      closeResetModal();
+      renderStepNav();
+      renderCurrentStep();
+      showToast('처음 상태로 깨끗하게 초기화되었어요.');
+    }
+
+    function triggerAutoSaveIndicator() {
+      const el = document.getElementById('saveStatus');
+      if (!el) return;
+      el.innerHTML = `<i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-500"></i> 자동 저장됨`;
+      lucide.createIcons();
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      const m = document.getElementById('toastMsg');
+      if (!t || !m) return;
+      m.textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        t.classList.add('hidden');
+      }, 3200);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // Laptop Keyboard Navigation Support (Left/Right Arrow Keys to switch characters quickly)
+    window.addEventListener('keydown', (e) => {
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+      const step = STEPS.find(s => s.id === state.currentStep);
+      if (!step || (step.type !== 'jamo' && step.type !== 'chars')) return;
+
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        nextStepItem(step.id);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        prevStepItem(step.id);
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        undoStroke();
+      }
+    });
+
+    // Resize listener for Step 11 sentence preview canvas on tablet rotation
+    window.addEventListener('resize', () => {
+      if (state.currentStep === 11) {
+        renderSentenceOnCanvas('sentenceCanvas', state.previewText, state.previewSize);
+      }
+    });
+
+    // Initialize App on Load
+    window.onload = function () {
+      renderStepNav();
+      renderCurrentStep();
+    };
+  </script>
+</body>
+</html>
